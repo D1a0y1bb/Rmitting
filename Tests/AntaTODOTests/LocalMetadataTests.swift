@@ -668,6 +668,49 @@ final class LocalMetadataTests: XCTestCase {
         XCTAssertEqual(loaded, expected)
     }
 
+    func testStoreMigratesLegacyMetadataWhenCurrentFileIsMissing() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AntaTODOTests-\(UUID().uuidString)", isDirectory: true)
+        let legacyFileURL = directory
+            .appendingPathComponent("AntaTODO", isDirectory: true)
+            .appendingPathComponent("metadata.json")
+        let currentFileURL = directory
+            .appendingPathComponent("Rmitting", isDirectory: true)
+            .appendingPathComponent("metadata.json")
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let metadata = LocalMetadata(
+            version: 1,
+            groups: [.inbox, TodoGroup(id: "work", name: "工作")],
+            sections: [TodoSection(id: "section-1", scopeID: "group:work", name: "今天", sortOrder: 0)],
+            items: [
+                "reminder-1": TodoItemMetadata(groupID: "work", sectionID: "section-1", sortOrder: 2)
+            ],
+            archivedReminderIDs: [],
+            deletedItems: [],
+            preferences: AppPreferences(
+                selectedGroupID: "work",
+                showCompleted: true,
+                isPinned: false,
+                windowFrame: nil
+            )
+        )
+        try LocalMetadataStore(fileURL: legacyFileURL).save(metadata)
+
+        let loaded = LocalMetadataStore(
+            fileURL: currentFileURL,
+            legacyFileURLs: [legacyFileURL]
+        ).load()
+
+        var expected = metadata
+        expected.repair()
+        XCTAssertEqual(loaded, expected)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: currentFileURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: legacyFileURL.path))
+    }
+
     private func temporaryMetadataFileURL() -> (directory: URL, fileURL: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("AntaTODOTests-\(UUID().uuidString)", isDirectory: true)

@@ -3,12 +3,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "AntaTODO",
+    name: "Rmitting",
     platforms: [
         .macOS(.v26)
     ],
     products: [
-        .executable(name: "AntaTODO", targets: ["AntaTODO"])
+        .executable(name: "Rmitting", targets: ["AntaTODO"])
     ],
     targets: [
         .executableTarget(

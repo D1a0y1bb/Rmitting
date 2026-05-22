@@ -22,7 +22,7 @@ enum SystemSettings {
 
     static func showMetadataFile() {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AntaTODO", isDirectory: true)
+            .appendingPathComponent(AppIdentity.metadataDirectoryName, isDirectory: true)
             .appendingPathComponent("metadata.json")
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }

@@ -61,7 +61,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationTitle("AntaTODO")
+        .navigationTitle(AppIdentity.displayName)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

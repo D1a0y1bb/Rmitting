@@ -29,7 +29,8 @@ protocol ReminderStoring: AnyObject {
 @MainActor
 final class ReminderStore {
     private let eventStore = EKEventStore()
-    private let defaultCalendarName = "AntaTODO"
+    private let defaultCalendarName = AppIdentity.defaultReminderListName
+    private let legacyCalendarNames = AppIdentity.previousReminderListNames
     private var configuredCalendarIdentifier: String?
     private var cachedCalendarIdentifier: String?
 
@@ -240,9 +241,7 @@ final class ReminderStore {
             return calendar
         }
 
-        if let existingCalendar = eventStore
-            .calendars(for: .reminder)
-            .first(where: { $0.title == defaultCalendarName && isWritableReminderCalendar($0) }) {
+        if let existingCalendar = existingManagedCalendar() {
             cachedCalendarIdentifier = existingCalendar.calendarIdentifier
             return existingCalendar
         }
@@ -288,6 +287,15 @@ final class ReminderStore {
             .filter(isWritableReminderCalendar)
             .sorted { lhs, rhs in
                 lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private func existingManagedCalendar() -> EKCalendar? {
+        let managedNames = [defaultCalendarName] + legacyCalendarNames
+        return eventStore
+            .calendars(for: .reminder)
+            .first { calendar in
+                managedNames.contains(calendar.title) && isWritableReminderCalendar(calendar)
             }
     }
 

@@ -2,15 +2,16 @@
 set -euo pipefail
 
 MODE="${1:-run}"
-APP_NAME="AntaTODO"
-BUNDLE_ID="com.local.AntaTODO"
+APP_NAME="Rmitting"
+BUNDLE_ID="com.local.Rmitting"
 MIN_SYSTEM_VERSION="26.0"
-APP_VERSION="${ANTA_TODO_VERSION:-0.1.0}"
-APP_BUILD="${ANTA_TODO_BUILD:-1}"
+APP_VERSION="${RMITTING_VERSION:-${ANTA_TODO_VERSION:-0.1.0}}"
+APP_BUILD="${RMITTING_BUILD:-${ANTA_TODO_BUILD:-1}}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
+LEGACY_APP_BUNDLE="$DIST_DIR/AntaTODO.app"
 APP_CONTENTS="$APP_BUNDLE/Contents"
 APP_MACOS="$APP_CONTENTS/MacOS"
 APP_RESOURCES="$APP_CONTENTS/Resources"
@@ -25,12 +26,12 @@ usage() {
 
 validate_version_values() {
   if [[ ! "$APP_VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-    echo "invalid ANTA_TODO_VERSION: $APP_VERSION" >&2
+    echo "invalid RMITTING_VERSION: $APP_VERSION" >&2
     exit 2
   fi
 
   if [[ ! "$APP_BUILD" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-    echo "invalid ANTA_TODO_BUILD: $APP_BUILD" >&2
+    echo "invalid RMITTING_BUILD: $APP_BUILD" >&2
     exit 2
   fi
 }
@@ -59,6 +60,9 @@ swift_build() {
 swift_build
 BUILD_BINARY="$(swift_build --show-bin-path)/$APP_NAME"
 
+if [[ "$LEGACY_APP_BUNDLE" != "$APP_BUNDLE" ]]; then
+  rm -rf "$LEGACY_APP_BUNDLE"
+fi
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS"
 cp "$BUILD_BINARY" "$APP_BINARY"
@@ -96,7 +100,7 @@ cat >"$INFO_PLIST" <<PLIST
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSRemindersFullAccessUsageDescription</key>
-  <string>AntaTODO 需要读写提醒事项，用于同步待办、备注、优先级和截止时间。</string>
+  <string>Rmitting 需要读写提醒事项，用于同步待办、备注、优先级和截止时间。</string>
 </dict>
 </plist>
 PLIST

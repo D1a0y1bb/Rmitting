@@ -1,6 +1,6 @@
-# AntaTODO
+# Rmitting
 
-AntaTODO 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminders 作为真实待办数据源，本机 JSON 只保存 AntaTODO 自己的分组、排序、归档、最近删除、窗口位置和置顶状态。
+Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminders 作为真实待办数据源，本机 JSON 只保存 Rmitting 自己的分组、分区、排序、归档、最近删除、窗口位置和置顶状态。
 
 ## 功能
 
@@ -31,7 +31,7 @@ AntaTODO 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 脚本会生成：
 
 ```text
-dist/AntaTODO.app
+dist/Rmitting.app
 ```
 
 开发时直接启动：
@@ -49,14 +49,14 @@ swift test
 隔离构建目录：
 
 ```bash
-SWIFT_BUILD_SCRATCH=/tmp/AntaTODO-build ./script/build_and_run.sh --verify
+SWIFT_BUILD_SCRATCH=/tmp/Rmitting-build ./script/build_and_run.sh --verify
 ```
 
 ## 权限
 
-AntaTODO 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级和截止时间。
+Rmitting 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级和截止时间。
 
-授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 AntaTODO 的提醒事项权限。
+授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 Rmitting 的提醒事项权限。
 
 ## 数据边界
 
@@ -71,15 +71,17 @@ Apple Reminders 保存：
 
 本机配置保存：
 
-- AntaTODO 内部分组
+- Rmitting 内部分组和分区
 - 排序
 - 归档状态
 - 最近删除
 - 窗口大小位置
 - 置顶状态
-- AntaTODO 默认写入列表标识
+- Rmitting 默认写入列表标识
 
-AntaTODO 不把应用内分组写进 Reminders 备注，避免污染系统提醒事项内容。
+Rmitting 不把应用内分组和分区写进 Reminders 备注，避免污染系统提醒事项内容。
+
+旧版 `AntaTODO` 本机元数据会在首次启动时复制到新的 `Rmitting` 数据目录；旧文件不会被删除。
 
 ## 签名状态
 
@@ -89,7 +91,7 @@ AntaTODO 不把应用内分组写进 Reminders 备注，避免污染系统提醒
 
 ## 已知限制
 
-- 会读取所有可写的系统 Reminders 列表；在 AntaTODO 的本机清单里新建项目时，默认写入系统 Reminders 的 `AntaTODO` 列表。
+- 会读取所有可写的系统 Reminders 列表；在 Rmitting 的本机清单里新建项目时，默认写入系统 Reminders 的 `Rmitting` 列表。旧版 `AntaTODO` 列表会继续被识别，不会被强制改名。
 - 搜索是当前视图内搜索，不是全库全字段搜索。
-- 最近删除只保证覆盖 AntaTODO 内删除的项目；其他设备或系统 Reminders 里删除的项目会从同步结果中移除。
+- 最近删除只保证覆盖 Rmitting 内删除的项目；其他设备或系统 Reminders 里删除的项目会从同步结果中移除。
 - 目前没有菜单栏常驻模式，也不跨所有 Space 显示。

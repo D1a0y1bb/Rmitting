@@ -45,7 +45,7 @@ struct SettingsView: View {
                     LabeledContent("读取范围", value: model.reminderListsSummary)
                     LabeledContent("新建写入", value: model.selectedReminderListTitle)
 
-                    Text("读取所有 Apple 提醒事项列表；AntaTODO 内部分组、排序和归档状态只保存在本机。")
+                    Text("读取所有 Apple 提醒事项列表；\(AppIdentity.displayName) 内部分组、排序和归档状态只保存在本机。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -79,13 +79,13 @@ struct SettingsView: View {
 
     private var metadataPath: String {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("AntaTODO", isDirectory: true)
+            .appendingPathComponent(AppIdentity.metadataDirectoryName, isDirectory: true)
             .appendingPathComponent("metadata.json")
             .path
     }
 
     private func resetMainWindowPosition() {
-        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "AntaTODO.main" }) else {
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == AppIdentity.windowIdentifier }) else {
             return
         }
 

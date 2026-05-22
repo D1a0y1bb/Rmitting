@@ -10,7 +10,7 @@ struct AntaTODOApp: App {
     )
 
     var body: some Scene {
-        WindowGroup("AntaTODO", id: "main") {
+        WindowGroup(AppIdentity.displayName, id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 720, idealWidth: 980, minHeight: 520, idealHeight: 640)
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard !flag else { return true }
 
-        if let mainWindow = sender.windows.first(where: { $0.identifier?.rawValue == "AntaTODO.main" }) {
+        if let mainWindow = sender.windows.first(where: { $0.identifier?.rawValue == AppIdentity.windowIdentifier }) {
             mainWindow.makeKeyAndOrderFront(nil)
             return false
         }

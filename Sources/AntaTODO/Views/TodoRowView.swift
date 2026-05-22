@@ -222,7 +222,7 @@ struct DeletedTodoRowView: View {
 
             Button("取消", role: .cancel) {}
         } message: {
-            Text("此项目会从最近删除中移除，之后不能在 AntaTODO 中恢复。")
+            Text("此项目会从最近删除中移除，之后不能在 \(AppIdentity.displayName) 中恢复。")
         }
     }
 

@@ -66,8 +66,8 @@ struct WindowHost: NSViewRepresentable {
             if self.window !== window {
                 self.window = window
                 window.delegate = self
-                window.identifier = NSUserInterfaceItemIdentifier("AntaTODO.main")
-                window.title = "AntaTODO"
+                window.identifier = NSUserInterfaceItemIdentifier(AppIdentity.windowIdentifier)
+                window.title = AppIdentity.displayName
                 window.titleVisibility = .visible
                 window.toolbarStyle = .automatic
                 window.isReleasedWhenClosed = false

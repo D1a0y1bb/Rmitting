@@ -76,7 +76,7 @@ struct ReminderListOption: Identifiable, Equatable, Hashable, Sendable {
 
     static let antaDefault = ReminderListOption(
         identifier: nil,
-        title: "AntaTODO（默认）",
+        title: "\(AppIdentity.displayName)（默认）",
         isDefault: true
     )
 

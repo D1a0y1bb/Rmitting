@@ -27,7 +27,7 @@ struct ContentView: View {
                     ShareLink(
                         item: model.currentShareText,
                         subject: Text(model.currentTitle),
-                        message: Text("来自 AntaTODO")
+                        message: Text("来自 \(AppIdentity.displayName)")
                     ) {
                         Label("分享", systemImage: "square.and.arrow.up")
                     }
@@ -124,7 +124,7 @@ struct ContentView: View {
 
             Button("取消", role: .cancel) {}
         } message: {
-            Text("这些项目会从最近删除中移除，之后不能在 AntaTODO 中恢复。")
+            Text("这些项目会从最近删除中移除，之后不能在 \(AppIdentity.displayName) 中恢复。")
         }
         .background {
             WindowHost(

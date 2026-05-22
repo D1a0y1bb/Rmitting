@@ -205,7 +205,7 @@ final class TodoViewModel {
     }
 
     var selectedReminderListTitle: String {
-        reminderLists.first(where: { $0.isDefault })?.title ?? "AntaTODO"
+        reminderLists.first(where: { $0.isDefault })?.title ?? AppIdentity.defaultReminderListName
     }
 
     var reminderListsSummary: String {
