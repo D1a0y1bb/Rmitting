@@ -190,9 +190,9 @@ struct SettingsView: View {
 
     private var defaultReminderListSelection: Binding<String> {
         Binding(
-            get: { model.reminderListIdentifier ?? ReminderListOption.antaDefault.id },
+            get: { model.reminderListIdentifier ?? ReminderListOption.rmittingDefault.id },
             set: { id in
-                let identifier = id == ReminderListOption.antaDefault.id ? nil : id
+                let identifier = id == ReminderListOption.rmittingDefault.id ? nil : id
                 model.setDefaultReminderList(identifier: identifier)
             }
         )

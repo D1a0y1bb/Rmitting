@@ -113,6 +113,16 @@ struct ContentView: View {
                 .help("置顶")
             }
         }
+        .safeAreaInset(edge: .top) {
+            if let errorMessage = model.errorMessage {
+                ErrorBanner(message: errorMessage) {
+                    model.errorMessage = nil
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+            }
+        }
         .confirmationDialog(
             "清空最近删除？",
             isPresented: $isConfirmingEmptyRecentlyDeleted,
@@ -134,6 +144,39 @@ struct ContentView: View {
                     model.updateWindowFrame(frame)
                 }
             )
+        }
+    }
+}
+
+private struct ErrorBanner: View {
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+
+            Text(message)
+                .font(.callout)
+                .lineLimit(3)
+                .textSelection(.enabled)
+
+            Spacer(minLength: 12)
+
+            Button(action: onDismiss) {
+                Label("关闭错误提示", systemImage: "xmark")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help("关闭错误提示")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(.quaternary)
         }
     }
 }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-struct AntaTODOApp: App {
+struct RmittingApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = TodoViewModel(
         reminderStore: ReminderStore(),

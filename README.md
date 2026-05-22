@@ -81,8 +81,6 @@ Apple Reminders 保存：
 
 Rmitting 不把应用内分组和分区写进 Reminders 备注，避免污染系统提醒事项内容。
 
-旧版 `AntaTODO` 本机元数据会在首次启动时复制到新的 `Rmitting` 数据目录；旧文件不会被删除。
-
 ## 签名状态
 
 `script/build_and_run.sh` 会对生成的 `.app` 做本机 ad-hoc 签名，并执行 `codesign --verify --deep --strict`。这适合本机开发和验证。
@@ -91,7 +89,7 @@ Rmitting 不把应用内分组和分区写进 Reminders 备注，避免污染系
 
 ## 已知限制
 
-- 会读取所有可写的系统 Reminders 列表；在 Rmitting 的本机清单里新建项目时，默认写入系统 Reminders 的 `Rmitting` 列表。旧版 `AntaTODO` 列表会继续被识别，不会被强制改名。
+- 会读取所有可写的系统 Reminders 列表；在 Rmitting 的本机清单里新建项目时，默认写入系统 Reminders 的 `Rmitting` 列表。
 - 搜索是当前视图内搜索，不是全库全字段搜索。
 - 最近删除只保证覆盖 Rmitting 内删除的项目；其他设备或系统 Reminders 里删除的项目会从同步结果中移除。
 - 目前没有菜单栏常驻模式，也不跨所有 Space 显示。

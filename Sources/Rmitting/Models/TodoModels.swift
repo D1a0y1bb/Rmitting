@@ -71,10 +71,10 @@ struct ReminderListOption: Identifiable, Equatable, Hashable, Sendable {
     var isDefault: Bool
 
     var id: String {
-        identifier ?? "__anta_default_reminder_list__"
+        identifier ?? "__rmitting_default_reminder_list__"
     }
 
-    static let antaDefault = ReminderListOption(
+    static let rmittingDefault = ReminderListOption(
         identifier: nil,
         title: "\(AppIdentity.displayName)（默认）",
         isDefault: true

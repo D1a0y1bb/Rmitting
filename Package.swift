@@ -8,21 +8,21 @@ let package = Package(
         .macOS(.v26)
     ],
     products: [
-        .executable(name: "Rmitting", targets: ["AntaTODO"])
+        .executable(name: "Rmitting", targets: ["Rmitting"])
     ],
     targets: [
         .executableTarget(
-            name: "AntaTODO",
-            path: "Sources/AntaTODO",
+            name: "Rmitting",
+            path: "Sources/Rmitting",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("EventKit")
             ]
         ),
         .testTarget(
-            name: "AntaTODOTests",
-            dependencies: ["AntaTODO"],
-            path: "Tests/AntaTODOTests"
+            name: "RmittingTests",
+            dependencies: ["Rmitting"],
+            path: "Tests/RmittingTests"
         )
     ]
 )

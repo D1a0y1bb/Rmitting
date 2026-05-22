@@ -30,7 +30,6 @@ protocol ReminderStoring: AnyObject {
 final class ReminderStore {
     private let eventStore = EKEventStore()
     private let defaultCalendarName = AppIdentity.defaultReminderListName
-    private let legacyCalendarNames = AppIdentity.previousReminderListNames
     private var configuredCalendarIdentifier: String?
     private var cachedCalendarIdentifier: String?
 
@@ -291,11 +290,10 @@ final class ReminderStore {
     }
 
     private func existingManagedCalendar() -> EKCalendar? {
-        let managedNames = [defaultCalendarName] + legacyCalendarNames
         return eventStore
             .calendars(for: .reminder)
             .first { calendar in
-                managedNames.contains(calendar.title) && isWritableReminderCalendar(calendar)
+                calendar.title == defaultCalendarName && isWritableReminderCalendar(calendar)
             }
     }
 

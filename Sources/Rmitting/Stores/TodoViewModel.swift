@@ -11,6 +11,8 @@ final class TodoViewModel {
     private var itemMetadata: [String: TodoItemMetadata]
     private var archivedReminderIDs: Set<String>
     private var didStart = false
+    private var metadataPersistenceBlocked = false
+    private var reminderIDsMissingFromLastMerge: Set<String> = []
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var needsRefresh = false
     @ObservationIgnored private var eventStoreObserver: NSObjectProtocol?
@@ -35,7 +37,7 @@ final class TodoViewModel {
     var shoppingAutoLanguageEnabled: Bool
     var shoppingLanguageIdentifier: String?
     var shoppingCategoryLearningResetAt: Date?
-    var reminderLists: [ReminderListOption] = [.antaDefault]
+    var reminderLists: [ReminderListOption] = [.rmittingDefault]
     var items: [TodoItem] = []
     var deletedItems: [DeletedTodoItem]
     var newTitle = ""
@@ -50,7 +52,17 @@ final class TodoViewModel {
         self.reminderStore = reminderStore
         self.metadataStore = metadataStore
 
-        let metadata = metadataStore.load()
+        let metadata: LocalMetadata
+        let metadataLoadError: Error?
+        do {
+            metadata = try metadataStore.load()
+            metadataLoadError = nil
+        } catch {
+            metadata = .empty
+            metadataLoadError = error
+            metadataPersistenceBlocked = true
+        }
+
         self.groups = metadata.groups
         self.sections = metadata.sections
         self.selectedGroupID = metadata.preferences.selectedGroupID
@@ -74,6 +86,7 @@ final class TodoViewModel {
         self.deletedItems = metadata.deletedItems
         self.reminderListIdentifier = metadata.preferences.reminderListIdentifier
         self.reminderStore.setCalendarIdentifier(metadata.preferences.reminderListIdentifier)
+        self.errorMessage = metadataLoadError?.localizedDescription
     }
 
     var visibleItems: [TodoItem] {
@@ -493,35 +506,69 @@ final class TodoViewModel {
         guard accessState.allowsReadWrite else { return }
 
         let itemForDeletion = items.first { $0.id == id }
+        let previousItemMetadata = itemMetadata
+        let previousArchivedReminderIDs = archivedReminderIDs
+        let previousDeletedItems = deletedItems
+        var nextDeletedItems = deletedItems
+
+        if let itemForDeletion {
+            nextDeletedItems.insert(
+                DeletedTodoItem(
+                    id: itemForDeletion.id,
+                    title: itemForDeletion.title,
+                    notes: itemForDeletion.notes,
+                    groupID: itemForDeletion.groupID,
+                    sectionID: itemForDeletion.sectionID,
+                    sortOrder: itemForDeletion.sortOrder,
+                    wasCompleted: itemForDeletion.isCompleted,
+                    priority: itemForDeletion.priority,
+                    dueDate: itemForDeletion.dueDate,
+                    deletedAt: Date(),
+                    reminderListIdentifier: itemForDeletion.reminderListIdentifier,
+                    reminderListTitle: itemForDeletion.reminderListTitle
+                ),
+                at: 0
+            )
+        }
+
+        var nextItemMetadata = itemMetadata
+        nextItemMetadata[id] = nil
+        var nextArchivedReminderIDs = archivedReminderIDs
+        nextArchivedReminderIDs.remove(id)
+        var didSaveDeletedMetadata = false
 
         do {
-            try reminderStore.deleteReminder(id: id)
+            try saveMetadata(
+                makeMetadata(
+                    itemMetadata: nextItemMetadata,
+                    archivedReminderIDs: nextArchivedReminderIDs,
+                    deletedItems: nextDeletedItems
+                )
+            )
+            didSaveDeletedMetadata = true
 
-            if let itemForDeletion {
-                deletedItems.insert(
-                    DeletedTodoItem(
-                        id: itemForDeletion.id,
-                        title: itemForDeletion.title,
-                        notes: itemForDeletion.notes,
-                        groupID: itemForDeletion.groupID,
-                        sectionID: itemForDeletion.sectionID,
-                        sortOrder: itemForDeletion.sortOrder,
-                        wasCompleted: itemForDeletion.isCompleted,
-                        priority: itemForDeletion.priority,
-                        dueDate: itemForDeletion.dueDate,
-                        deletedAt: Date(),
-                        reminderListIdentifier: itemForDeletion.reminderListIdentifier,
-                        reminderListTitle: itemForDeletion.reminderListTitle
-                    ),
-                    at: 0
+            itemMetadata = nextItemMetadata
+            archivedReminderIDs = nextArchivedReminderIDs
+            deletedItems = nextDeletedItems
+
+            try reminderStore.deleteReminder(id: id)
+            await refresh()
+        } catch {
+            itemMetadata = previousItemMetadata
+            archivedReminderIDs = previousArchivedReminderIDs
+            deletedItems = previousDeletedItems
+            applyMetadataToCurrentItems()
+
+            if didSaveDeletedMetadata {
+                try? saveMetadata(
+                    makeMetadata(
+                        itemMetadata: previousItemMetadata,
+                        archivedReminderIDs: previousArchivedReminderIDs,
+                        deletedItems: previousDeletedItems
+                    )
                 )
             }
 
-            itemMetadata[id] = nil
-            archivedReminderIDs.remove(id)
-            persistMetadata()
-            await refresh()
-        } catch {
             errorMessage = error.localizedDescription
         }
     }
@@ -855,7 +902,7 @@ final class TodoViewModel {
 
     func loadReminderLists() {
         guard accessState.allowsReadWrite else {
-            reminderLists = [.antaDefault]
+            reminderLists = [.rmittingDefault]
             return
         }
 
@@ -1026,8 +1073,13 @@ final class TodoViewModel {
             archivedReminderIDs.remove(id)
         }
 
-        itemMetadata = itemMetadata.filter { snapshotIDs.contains($0.key) }
-        archivedReminderIDs = archivedReminderIDs.intersection(snapshotIDs)
+        let missingIDs = Set(itemMetadata.keys).subtracting(snapshotIDs)
+        let pruneIDs = missingIDs.intersection(reminderIDsMissingFromLastMerge)
+        for id in pruneIDs {
+            itemMetadata[id] = nil
+            archivedReminderIDs.remove(id)
+        }
+        reminderIDsMissingFromLastMerge = missingIDs.subtracting(pruneIDs)
 
         for snapshot in snapshots {
             itemMetadata[snapshot.id]?.externalID = snapshot.externalID
@@ -1104,13 +1156,25 @@ final class TodoViewModel {
     }
 
     private func persistMetadata() {
-        var metadata = LocalMetadata(
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func makeMetadata(
+        itemMetadata: [String: TodoItemMetadata]? = nil,
+        archivedReminderIDs: Set<String>? = nil,
+        deletedItems: [DeletedTodoItem]? = nil
+    ) -> LocalMetadata {
+        LocalMetadata(
             version: 1,
             groups: groups,
             sections: sections,
-            items: itemMetadata,
-            archivedReminderIDs: archivedReminderIDs,
-            deletedItems: deletedItems,
+            items: itemMetadata ?? self.itemMetadata,
+            archivedReminderIDs: archivedReminderIDs ?? self.archivedReminderIDs,
+            deletedItems: deletedItems ?? self.deletedItems,
             preferences: AppPreferences(
                 selectedGroupID: selectedGroupID,
                 showCompleted: showCompleted,
@@ -1130,13 +1194,16 @@ final class TodoViewModel {
                 shoppingCategoryLearningResetAt: shoppingCategoryLearningResetAt
             )
         )
-        metadata.repair()
+    }
 
-        do {
-            try metadataStore.save(metadata)
-        } catch {
-            errorMessage = error.localizedDescription
+    private func saveMetadata(_ metadata: LocalMetadata) throws {
+        guard !metadataPersistenceBlocked else {
+            throw LocalMetadataStoreError.persistenceBlockedAfterLoadFailure
         }
+
+        var metadata = metadata
+        metadata.repair()
+        try metadataStore.save(metadata)
     }
 
     private func itemSort(_ lhs: TodoItem, _ rhs: TodoItem) -> Bool {
