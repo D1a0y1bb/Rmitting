@@ -1,0 +1,855 @@
+import EventKit
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class TodoViewModel {
+    private let reminderStore: ReminderStore
+    private let metadataStore: LocalMetadataStore
+    private var itemMetadata: [String: TodoItemMetadata]
+    private var archivedReminderIDs: Set<String>
+    private var didStart = false
+    @ObservationIgnored private var isRefreshing = false
+    @ObservationIgnored private var needsRefresh = false
+    @ObservationIgnored private var eventStoreObserver: NSObjectProtocol?
+
+    var accessState: ReminderAccessState = .unknown
+    var groups: [TodoGroup]
+    var selectedGroupID: String
+    var selectedScope: SidebarScope
+    var showCompleted: Bool
+    var isPinned: Bool
+    var savedWindowFrame: WindowFrame?
+    var reminderListIdentifier: String?
+    var reminderLists: [ReminderListOption] = [.antaDefault]
+    var items: [TodoItem] = []
+    var deletedItems: [DeletedTodoItem]
+    var newTitle = ""
+    var newGroupName = ""
+    var renameGroupName = ""
+    var newTodoFocusToken = UUID()
+    var isLoading = false
+    var errorMessage: String?
+
+    init(reminderStore: ReminderStore, metadataStore: LocalMetadataStore) {
+        self.reminderStore = reminderStore
+        self.metadataStore = metadataStore
+
+        let metadata = metadataStore.load()
+        self.groups = metadata.groups
+        self.selectedGroupID = metadata.preferences.selectedGroupID
+        self.selectedScope = .group(metadata.preferences.selectedGroupID)
+        self.showCompleted = metadata.preferences.showCompleted
+        self.isPinned = metadata.preferences.isPinned
+        self.savedWindowFrame = metadata.preferences.windowFrame
+        self.itemMetadata = metadata.items
+        self.archivedReminderIDs = metadata.archivedReminderIDs
+        self.deletedItems = metadata.deletedItems
+        self.reminderListIdentifier = metadata.preferences.reminderListIdentifier
+        self.reminderStore.setCalendarIdentifier(metadata.preferences.reminderListIdentifier)
+    }
+
+    var visibleItems: [TodoItem] {
+        items(for: selectedScope)
+    }
+
+    var activeCount: Int {
+        items.filter { !$0.isCompleted && !$0.isArchived }.count
+    }
+
+    var completedCount: Int {
+        items.filter { $0.isCompleted && !$0.isArchived && $0.groupID == selectedGroupID }.count
+    }
+
+    var allCompletedCount: Int {
+        items.filter { $0.isCompleted && !$0.isArchived }.count
+    }
+
+    var selectedGroupActiveCount: Int {
+        items.filter { !$0.isCompleted && !$0.isArchived && $0.groupID == selectedGroupID }.count
+    }
+
+    var archivedCount: Int {
+        items.filter { $0.isArchived }.count
+    }
+
+    var recentlyDeletedCount: Int {
+        deletedItems.count
+    }
+
+    func activeCount(in groupID: String) -> Int {
+        items.filter { !$0.isCompleted && !$0.isArchived && $0.groupID == groupID }.count
+    }
+
+    func totalCount(in groupID: String) -> Int {
+        items.filter { !$0.isArchived && $0.groupID == groupID }.count
+    }
+
+    var selectedGroupName: String {
+        groups.first(where: { $0.id == selectedGroupID })?.name ?? TodoGroup.inbox.name
+    }
+
+    var currentTitle: String {
+        switch selectedScope {
+        case .all:
+            "全部"
+        case .completed:
+            "完成"
+        case .archived:
+            "归档"
+        case .deleted:
+            "最近删除"
+        case .group:
+            selectedGroupName
+        }
+    }
+
+    var currentCompletedCount: Int {
+        switch selectedScope {
+        case .all:
+            allCompletedCount
+        case .completed:
+            allCompletedCount
+        case .archived:
+            items.filter { $0.isCompleted && $0.isArchived }.count
+        case .deleted:
+            deletedItems.filter { $0.wasCompleted }.count
+        case let .group(id):
+            items.filter { $0.isCompleted && !$0.isArchived && $0.groupID == id }.count
+        }
+    }
+
+    var canAddTodoInCurrentScope: Bool {
+        selectedScope.isGroup
+    }
+
+    var canArchiveCompletedInCurrentScope: Bool {
+        items.contains { item in
+            switch selectedScope {
+            case .all, .completed:
+                item.isCompleted && !item.isArchived
+            case .archived:
+                false
+            case .deleted:
+                false
+            case let .group(id):
+                item.groupID == id && item.isCompleted && !item.isArchived
+            }
+        }
+    }
+
+    var canRestoreArchivedInCurrentScope: Bool {
+        if case .archived = selectedScope {
+            return archivedCount > 0
+        }
+
+        return false
+    }
+
+    var statusText: String {
+        if isLoading {
+            return "同步中"
+        }
+
+        if let errorMessage {
+            return errorMessage
+        }
+
+        return accessState.title
+    }
+
+    var selectedReminderListTitle: String {
+        reminderLists.first?.title ?? "AntaTODO"
+    }
+
+    func start() async {
+        guard !didStart else { return }
+        didStart = true
+        observeEventStoreChanges()
+
+        accessState = reminderStore.currentAuthorizationState()
+        if accessState.allowsReadWrite {
+            loadReminderLists()
+            await refresh()
+        }
+    }
+
+    func requestAccessAndRefresh() async {
+        errorMessage = nil
+        accessState = .requesting
+        let state = await reminderStore.requestAccess()
+        accessState = state
+
+        if state.allowsReadWrite {
+            loadReminderLists()
+            await refresh()
+        }
+    }
+
+    func refresh() async {
+        guard accessState.allowsReadWrite else { return }
+
+        if isRefreshing {
+            needsRefresh = true
+            return
+        }
+
+        isRefreshing = true
+        isLoading = true
+        errorMessage = nil
+        defer {
+            isLoading = false
+            isRefreshing = false
+        }
+
+        repeat {
+            needsRefresh = false
+
+            do {
+                let snapshots = try await reminderStore.fetchReminders()
+                merge(snapshots)
+                persistMetadata()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        } while needsRefresh && accessState.allowsReadWrite
+    }
+
+    func addTodo() async {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, accessState.allowsReadWrite, canAddTodoInCurrentScope else { return }
+
+        errorMessage = nil
+
+        do {
+            let snapshot = try reminderStore.createReminder(title: title)
+            newTitle = ""
+
+            itemMetadata[snapshot.id] = TodoItemMetadata(
+                groupID: selectedGroupID,
+                sortOrder: nextSortOrder(in: selectedGroupID),
+                externalID: snapshot.externalID
+            )
+            archivedReminderIDs.remove(snapshot.id)
+            persistMetadata()
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addTodoOrFocusComposer() async {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard accessState.allowsReadWrite else { return }
+
+        if title.isEmpty {
+            focusComposerForNewTodo()
+        } else {
+            await addTodo()
+        }
+    }
+
+    func focusComposerForNewTodo() {
+        if !canAddTodoInCurrentScope {
+            selectedScope = .group(selectedGroupID)
+            persistMetadata()
+        }
+
+        newTodoFocusToken = UUID()
+    }
+
+    func renameTodo(id: String, title: String) async {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, accessState.allowsReadWrite else { return }
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].title = trimmed
+        }
+
+        do {
+            try reminderStore.updateTitle(id: id, title: trimmed)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setCompleted(id: String, isCompleted: Bool) async {
+        guard accessState.allowsReadWrite else { return }
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].isCompleted = isCompleted
+        }
+
+        if !isCompleted {
+            archivedReminderIDs.remove(id)
+            persistMetadata()
+        }
+
+        do {
+            try reminderStore.updateCompletion(id: id, isCompleted: isCompleted)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateNotes(id: String, notes: String?) async {
+        guard accessState.allowsReadWrite else { return }
+
+        let normalizedNotes = normalizedNotes(notes)
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].notes = normalizedNotes
+        }
+
+        do {
+            try reminderStore.updateNotes(id: id, notes: normalizedNotes)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updatePriority(id: String, priority: Int) async {
+        guard accessState.allowsReadWrite else { return }
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].priority = priority
+        }
+
+        do {
+            try reminderStore.updatePriority(id: id, priority: priority)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateDueDate(id: String, dueDate: Date?) async {
+        guard accessState.allowsReadWrite else { return }
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].dueDate = dueDate
+        }
+
+        do {
+            try reminderStore.updateDueDate(id: id, dueDate: dueDate)
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) async {
+        guard accessState.allowsReadWrite else { return }
+
+        let normalizedNotes = normalizedNotes(notes)
+        let normalizedPriority = min(max(priority, 0), 9)
+
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index].notes = normalizedNotes
+            items[index].priority = normalizedPriority
+            items[index].dueDate = dueDate
+        }
+
+        do {
+            try reminderStore.updateDetails(
+                id: id,
+                notes: normalizedNotes,
+                priority: normalizedPriority,
+                dueDate: dueDate
+            )
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteTodo(id: String) async {
+        guard accessState.allowsReadWrite else { return }
+
+        let itemForDeletion = items.first { $0.id == id }
+
+        do {
+            try reminderStore.deleteReminder(id: id)
+
+            if let itemForDeletion {
+                deletedItems.insert(
+                    DeletedTodoItem(
+                        id: itemForDeletion.id,
+                        title: itemForDeletion.title,
+                        notes: itemForDeletion.notes,
+                        groupID: itemForDeletion.groupID,
+                        sortOrder: itemForDeletion.sortOrder,
+                        wasCompleted: itemForDeletion.isCompleted,
+                        priority: itemForDeletion.priority,
+                        dueDate: itemForDeletion.dueDate,
+                        deletedAt: Date()
+                    ),
+                    at: 0
+                )
+            }
+
+            itemMetadata[id] = nil
+            archivedReminderIDs.remove(id)
+            persistMetadata()
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func moveTodo(id: String, toGroup groupID: String) {
+        guard groups.contains(where: { $0.id == groupID }) else { return }
+
+        itemMetadata[id] = TodoItemMetadata(
+            groupID: groupID,
+            sortOrder: nextSortOrder(in: groupID),
+            externalID: itemMetadata[id]?.externalID
+        )
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func archiveTodo(id: String) {
+        guard items.contains(where: { $0.id == id }) else { return }
+
+        archivedReminderIDs.insert(id)
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func moveVisibleItems(from source: IndexSet, to destination: Int) {
+        guard case let .group(groupID) = selectedScope else { return }
+
+        var ordered = items(for: .group(groupID))
+        ordered.move(fromOffsets: source, toOffset: destination)
+
+        for (index, item) in ordered.enumerated() {
+            itemMetadata[item.id] = TodoItemMetadata(
+                groupID: item.groupID,
+                sortOrder: Double(index),
+                externalID: itemMetadata[item.id]?.externalID
+            )
+        }
+
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func moveVisibleItem(id: String, before targetID: String) {
+        guard case let .group(groupID) = selectedScope,
+              id != targetID else { return }
+
+        var ordered = items(for: .group(groupID))
+        guard let sourceIndex = ordered.firstIndex(where: { $0.id == id }) else { return }
+
+        let movingItem = ordered.remove(at: sourceIndex)
+        let destinationIndex = ordered.firstIndex(where: { $0.id == targetID }) ?? ordered.endIndex
+        ordered.insert(movingItem, at: destinationIndex)
+
+        for (index, item) in ordered.enumerated() {
+            itemMetadata[item.id] = TodoItemMetadata(
+                groupID: item.groupID,
+                sortOrder: Double(index),
+                externalID: itemMetadata[item.id]?.externalID
+            )
+        }
+
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func restoreDeleted(_ item: DeletedTodoItem) async {
+        guard accessState.allowsReadWrite else { return }
+
+        let groupID = groups.contains(where: { $0.id == item.groupID }) ? item.groupID : TodoGroup.inbox.id
+
+        do {
+            let snapshot = try reminderStore.createReminder(
+                title: item.title,
+                isCompleted: item.wasCompleted,
+                notes: item.notes,
+                priority: item.priority,
+                dueDate: item.dueDate
+            )
+            itemMetadata[snapshot.id] = TodoItemMetadata(
+                groupID: groupID,
+                sortOrder: nextSortOrder(in: groupID),
+                externalID: snapshot.externalID
+            )
+            archivedReminderIDs.remove(snapshot.id)
+            deletedItems.removeAll { $0.id == item.id }
+            persistMetadata()
+            await refresh()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func removeDeletedPermanently(id: String) {
+        deletedItems.removeAll { $0.id == id }
+        persistMetadata()
+    }
+
+    func emptyRecentlyDeleted() {
+        deletedItems.removeAll()
+        persistMetadata()
+    }
+
+    func addGroup() {
+        let name = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+
+        let id = slug(for: name)
+        if !groups.contains(where: { $0.id == id }) {
+            groups.append(TodoGroup(id: id, name: name))
+        }
+
+        selectedGroupID = id
+        selectedScope = .group(id)
+        newGroupName = ""
+        persistMetadata()
+        applyMetadataToCurrentItems()
+    }
+
+    func renameGroup(id: String, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let index = groups.firstIndex(where: { $0.id == id }) else { return }
+
+        groups[index].name = trimmed
+        renameGroupName = ""
+        persistMetadata()
+    }
+
+    func deleteSelectedGroup() {
+        guard case let .group(groupToDelete) = selectedScope,
+              groupToDelete != TodoGroup.inbox.id else { return }
+
+        groups.removeAll { $0.id == groupToDelete }
+        selectedGroupID = TodoGroup.inbox.id
+        selectedScope = .group(TodoGroup.inbox.id)
+
+        for (id, metadata) in itemMetadata where metadata.groupID == groupToDelete {
+            itemMetadata[id] = TodoItemMetadata(
+                groupID: TodoGroup.inbox.id,
+                sortOrder: nextSortOrder(in: TodoGroup.inbox.id),
+                externalID: metadata.externalID
+            )
+        }
+
+        persistMetadata()
+        applyMetadataToCurrentItems()
+    }
+
+    func setSelectedGroup(_ id: String) {
+        guard groups.contains(where: { $0.id == id }) else { return }
+        selectedGroupID = id
+        selectedScope = .group(id)
+        persistMetadata()
+    }
+
+    func setSelectedScope(_ scope: SidebarScope) {
+        selectedScope = scope
+
+        if case let .group(id) = scope,
+           groups.contains(where: { $0.id == id }) {
+            selectedGroupID = id
+        }
+
+        persistMetadata()
+    }
+
+    func setShowCompleted(_ value: Bool) {
+        showCompleted = value
+        persistMetadata()
+    }
+
+    func setPinned(_ value: Bool) {
+        isPinned = value
+        persistMetadata()
+    }
+
+    func updateWindowFrame(_ frame: WindowFrame) {
+        savedWindowFrame = frame
+        persistMetadata()
+    }
+
+    func loadReminderLists() {
+        guard accessState.allowsReadWrite else {
+            reminderLists = [.antaDefault]
+            return
+        }
+
+        do {
+            let list = try resolvedManagedReminderList()
+            reminderLists = [list]
+            if reminderListIdentifier != list.identifier {
+                reminderListIdentifier = list.identifier
+                reminderStore.setCalendarIdentifier(list.identifier)
+                persistMetadata()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func archiveCompletedInSelectedGroup() {
+        let ids = items.compactMap { item -> String? in
+            switch selectedScope {
+            case .all, .completed:
+                item.isCompleted && !item.isArchived ? item.id : nil
+            case .archived:
+                nil
+            case .deleted:
+                nil
+            case let .group(id):
+                item.groupID == id && item.isCompleted && !item.isArchived ? item.id : nil
+            }
+        }
+
+        for id in ids {
+            archivedReminderIDs.insert(id)
+        }
+
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func restoreArchived(id: String) {
+        archivedReminderIDs.remove(id)
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func restoreAllArchived() {
+        guard case .archived = selectedScope else { return }
+
+        archivedReminderIDs.removeAll()
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    private func observeEventStoreChanges() {
+        guard eventStoreObserver == nil else { return }
+
+        eventStoreObserver = NotificationCenter.default.addObserver(
+            forName: .EKEventStoreChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+
+            Task { @MainActor in
+                await self.reloadAfterEventStoreChange()
+            }
+        }
+    }
+
+    private func reloadAfterEventStoreChange() async {
+        guard accessState != .requesting else { return }
+
+        let previousState = accessState
+        let state = reminderStore.currentAuthorizationState()
+        accessState = state
+
+        if state.allowsReadWrite {
+            loadReminderLists()
+            await refresh()
+        } else if previousState.allowsReadWrite {
+            items = []
+        }
+    }
+
+    private func items(for scope: SidebarScope) -> [TodoItem] {
+        items
+            .filter { item in
+                switch scope {
+                case .all:
+                    !item.isArchived && (showCompleted || !item.isCompleted)
+                case .completed:
+                    item.isCompleted && !item.isArchived
+                case .archived:
+                    item.isArchived
+                case .deleted:
+                    false
+                case let .group(id):
+                    item.groupID == id &&
+                        !item.isArchived &&
+                        (showCompleted || !item.isCompleted)
+                }
+            }
+            .sorted(by: itemSort)
+    }
+
+    func merge(_ snapshots: [ReminderSnapshot]) {
+        var metadataByExternalID: [String: (id: String, metadata: TodoItemMetadata)] = [:]
+        for (id, metadata) in itemMetadata {
+            guard let externalID = metadata.externalID,
+                  metadataByExternalID[externalID] == nil else { continue }
+
+            metadataByExternalID[externalID] = (id, metadata)
+        }
+
+        let archivedExternalIDs = Set(
+            archivedReminderIDs.compactMap { id -> String? in
+                itemMetadata[id]?.externalID
+            }
+        )
+        let snapshotIDs = Set(snapshots.map(\.id))
+        var migratedOldIDs: Set<String> = []
+
+        for snapshot in snapshots where itemMetadata[snapshot.id] == nil {
+            if let externalID = snapshot.externalID,
+               let existingMetadata = metadataByExternalID[externalID] {
+                itemMetadata[snapshot.id] = TodoItemMetadata(
+                    groupID: existingMetadata.metadata.groupID,
+                    sortOrder: existingMetadata.metadata.sortOrder,
+                    externalID: externalID
+                )
+                migratedOldIDs.insert(existingMetadata.id)
+            } else {
+                itemMetadata[snapshot.id] = TodoItemMetadata(
+                    groupID: selectedGroupID,
+                    sortOrder: nextSortOrder(in: selectedGroupID),
+                    externalID: snapshot.externalID
+                )
+            }
+        }
+
+        for id in migratedOldIDs where !snapshotIDs.contains(id) {
+            itemMetadata[id] = nil
+            archivedReminderIDs.remove(id)
+        }
+
+        itemMetadata = itemMetadata.filter { snapshotIDs.contains($0.key) }
+        archivedReminderIDs = archivedReminderIDs.intersection(snapshotIDs)
+
+        for snapshot in snapshots {
+            itemMetadata[snapshot.id]?.externalID = snapshot.externalID
+
+            if let externalID = snapshot.externalID,
+               archivedExternalIDs.contains(externalID),
+               snapshot.isCompleted {
+                archivedReminderIDs.insert(snapshot.id)
+            }
+        }
+
+        for snapshot in snapshots where !snapshot.isCompleted {
+            archivedReminderIDs.remove(snapshot.id)
+        }
+
+        items = snapshots.map { snapshot in
+            let metadata = itemMetadata[snapshot.id] ?? TodoItemMetadata(
+                groupID: TodoGroup.inbox.id,
+                sortOrder: 0,
+                externalID: snapshot.externalID
+            )
+
+            return TodoItem(
+                id: snapshot.id,
+                externalID: snapshot.externalID,
+                title: snapshot.title,
+                notes: snapshot.notes,
+                isCompleted: snapshot.isCompleted,
+                priority: snapshot.priority,
+                dueDate: snapshot.dueDate,
+                groupID: metadata.groupID,
+                sortOrder: metadata.sortOrder,
+                isArchived: archivedReminderIDs.contains(snapshot.id),
+                creationDate: snapshot.creationDate,
+                lastModifiedDate: snapshot.lastModifiedDate
+            )
+        }
+        .sorted(by: itemSort)
+    }
+
+    private func applyMetadataToCurrentItems() {
+        for index in items.indices {
+            let id = items[index].id
+            if let metadata = itemMetadata[id] {
+                items[index].groupID = metadata.groupID
+                items[index].sortOrder = metadata.sortOrder
+            }
+            items[index].isArchived = archivedReminderIDs.contains(id)
+        }
+
+        items.sort(by: itemSort)
+    }
+
+    private func nextSortOrder(in groupID: String) -> Double {
+        let currentMax = itemMetadata.values
+            .filter { $0.groupID == groupID }
+            .map(\.sortOrder)
+            .max() ?? -1
+
+        return currentMax + 1
+    }
+
+    private func persistMetadata() {
+        var metadata = LocalMetadata(
+            version: 1,
+            groups: groups,
+            items: itemMetadata,
+            archivedReminderIDs: archivedReminderIDs,
+            deletedItems: deletedItems,
+            preferences: AppPreferences(
+                selectedGroupID: selectedGroupID,
+                showCompleted: showCompleted,
+                isPinned: isPinned,
+                windowFrame: savedWindowFrame,
+                reminderListIdentifier: reminderListIdentifier
+            )
+        )
+        metadata.repair()
+
+        do {
+            try metadataStore.save(metadata)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func itemSort(_ lhs: TodoItem, _ rhs: TodoItem) -> Bool {
+        if lhs.isCompleted != rhs.isCompleted {
+            return !lhs.isCompleted
+        }
+
+        if lhs.sortOrder != rhs.sortOrder {
+            return lhs.sortOrder < rhs.sortOrder
+        }
+
+        return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+    }
+
+    private func normalizedNotes(_ notes: String?) -> String? {
+        let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == true ? nil : trimmed
+    }
+
+    private func resolvedManagedReminderList() throws -> ReminderListOption {
+        do {
+            return try reminderStore.resolvedReminderList()
+        } catch ReminderStoreError.reminderListNotFound {
+            reminderListIdentifier = nil
+            reminderStore.setCalendarIdentifier(nil)
+            return try reminderStore.resolvedReminderList()
+        }
+    }
+
+    private func slug(for name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let allowed = trimmed.unicodeScalars.map { scalar in
+            CharacterSet.alphanumerics.contains(scalar) ? Character(scalar) : "-"
+        }
+        let slug = String(allowed)
+            .split(separator: "-")
+            .joined(separator: "-")
+
+        return slug.isEmpty ? UUID().uuidString : slug
+    }
+}
