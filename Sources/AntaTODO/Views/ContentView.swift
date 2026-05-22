@@ -23,6 +23,15 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {
+                    ShareLink(
+                        item: model.currentShareText,
+                        subject: Text(model.currentTitle),
+                        message: Text("来自 AntaTODO")
+                    ) {
+                        Label("分享", systemImage: "square.and.arrow.up")
+                    }
+                    .help("分享当前清单")
+
                     Button {
                         Task { await model.addTodoOrFocusComposer() }
                     } label: {

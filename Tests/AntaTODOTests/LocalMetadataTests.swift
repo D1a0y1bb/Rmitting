@@ -507,6 +507,41 @@ final class LocalMetadataTests: XCTestCase {
         XCTAssertFalse(store.load().preferences.showCompleted)
     }
 
+    @MainActor
+    func testCurrentShareTextUsesSelectedScopeItems() throws {
+        let (directory, _, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.merge([
+            reminderSnapshot(id: "open-id", title: "Open"),
+            reminderSnapshot(id: "done-id", title: "Done", isCompleted: true)
+        ])
+        model.setShowCompleted(true)
+
+        XCTAssertEqual(
+            model.currentShareText,
+            """
+            收件箱
+
+            - [ ] Open
+            - [x] Done
+            """
+        )
+
+        model.setSelectedScope(.completed)
+
+        XCTAssertEqual(
+            model.currentShareText,
+            """
+            完成
+
+            - [x] Done
+            """
+        )
+    }
+
     func testStoreSavesAndLoadsMetadata() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("AntaTODOTests-\(UUID().uuidString)", isDirectory: true)

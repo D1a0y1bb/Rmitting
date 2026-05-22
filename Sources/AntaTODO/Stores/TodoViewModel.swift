@@ -120,6 +120,24 @@ final class TodoViewModel {
         }
     }
 
+    var currentShareText: String {
+        let rows: [String]
+
+        switch selectedScope {
+        case .deleted:
+            rows = deletedItems.map { item in
+                "- [\(item.wasCompleted ? "x" : " ")] \(item.title)"
+            }
+        default:
+            rows = visibleItems.map { item in
+                "- [\(item.isCompleted ? "x" : " ")] \(item.title)"
+            }
+        }
+
+        let body = rows.isEmpty ? ["没有项目"] : rows
+        return ([currentTitle, ""] + body).joined(separator: "\n")
+    }
+
     var currentCompletedCount: Int {
         switch selectedScope {
         case .all:
