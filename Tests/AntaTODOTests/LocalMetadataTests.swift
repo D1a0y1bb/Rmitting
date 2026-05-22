@@ -557,6 +557,116 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
+    func testRenameSectionUsesUniqueNameInSameScope() throws {
+        let first = TodoSection(id: "section-1", scopeID: "group:inbox", name: "今天", sortOrder: 0)
+        let second = TodoSection(id: "section-2", scopeID: "group:inbox", name: "明天", sortOrder: 1)
+        let (directory, store, model) = try makeModel(
+            metadata: LocalMetadata(
+                version: 1,
+                groups: [.inbox],
+                sections: [first, second],
+                items: [:],
+                archivedReminderIDs: [],
+                deletedItems: [],
+                preferences: .defaults
+            )
+        )
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.renameSection(id: second.id, to: first.name)
+
+        XCTAssertEqual(model.currentSections.map(\.name), ["今天", "今天 2"])
+        XCTAssertEqual(store.load().sections.map(\.name), ["今天", "今天 2"])
+    }
+
+    @MainActor
+    func testRestoreDeletedPreservesReminderListSectionAndCalendar() async throws {
+        let reminderStore = TestReminderStore()
+        let section = TodoSection(id: "section-work", scopeID: "reminderList:work-list", name: "新分区", sortOrder: 0)
+        let deletedItem = DeletedTodoItem(
+            id: "deleted-1",
+            title: "恢复到分区",
+            notes: nil,
+            groupID: TodoGroup.inbox.id,
+            sectionID: section.id,
+            sortOrder: 0,
+            wasCompleted: false,
+            priority: 0,
+            dueDate: nil,
+            deletedAt: Date(timeIntervalSince1970: 0),
+            reminderListIdentifier: "work-list",
+            reminderListTitle: "工作"
+        )
+        let (directory, store, model) = try makeModel(
+            metadata: LocalMetadata(
+                version: 1,
+                groups: [.inbox],
+                sections: [section],
+                items: [:],
+                archivedReminderIDs: [],
+                deletedItems: [deletedItem],
+                preferences: .defaults
+            ),
+            reminderStore: reminderStore
+        )
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.reminderLists = [ReminderListOption(identifier: "work-list", title: "工作", isDefault: true)]
+
+        await model.restoreDeleted(deletedItem)
+
+        let created = try XCTUnwrap(reminderStore.reminders.first)
+        let metadata = store.load()
+        XCTAssertEqual(created.title, "恢复到分区")
+        XCTAssertEqual(created.reminderListIdentifier, "work-list")
+        XCTAssertEqual(metadata.items[created.id]?.sectionID, section.id)
+        XCTAssertEqual(metadata.deletedItems, [])
+    }
+
+    @MainActor
+    func testSettingsPreferencesPersistFromViewModel() throws {
+        let reminderStore = TestReminderStore()
+        let (directory, store, model) = try makeModel(metadata: .empty, reminderStore: reminderStore)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.reminderLists = [ReminderListOption(identifier: "work-list", title: "工作", isDefault: true)]
+
+        model.setDefaultReminderList(identifier: "work-list")
+        model.setAllDayNotificationEnabled(false)
+        model.setAllDayNotificationTime(hour: 25, minute: -4)
+        model.setAllDayRemindersBecomeOverdueNextDay(false)
+        model.setBadgeIncludesTodayDue(true)
+        model.setManualTimeZoneEnabled(true)
+        model.setAssignmentNotificationsMuted(true)
+        model.setAddReminderSuggestionsEnabled(false)
+        model.setShoppingAutoLanguageEnabled(false)
+        model.setShoppingLanguageIdentifier("zh-Hans")
+        model.resetShoppingCategoryLearning()
+
+        let preferences = store.load().preferences
+        XCTAssertEqual(preferences.reminderListIdentifier, "work-list")
+        XCTAssertFalse(preferences.allDayNotificationEnabled)
+        XCTAssertEqual(preferences.allDayNotificationHour, 23)
+        XCTAssertEqual(preferences.allDayNotificationMinute, 0)
+        XCTAssertFalse(preferences.allDayRemindersBecomeOverdueNextDay)
+        XCTAssertTrue(preferences.badgeIncludesTodayDue)
+        XCTAssertTrue(preferences.manualTimeZoneEnabled)
+        XCTAssertTrue(preferences.assignmentNotificationsMuted)
+        XCTAssertFalse(preferences.addReminderSuggestionsEnabled)
+        XCTAssertFalse(preferences.shoppingAutoLanguageEnabled)
+        XCTAssertEqual(preferences.shoppingLanguageIdentifier, "zh-Hans")
+        XCTAssertNotNil(preferences.shoppingCategoryLearningResetAt)
+    }
+
+    @MainActor
     func testShowCompletedFiltersGroupAndAllScopesButCompletedScopeIgnoresFilter() throws {
         let (directory, store, model) = try makeModel(metadata: .empty)
         defer {
@@ -786,7 +896,7 @@ final class LocalMetadataTests: XCTestCase {
         }
 
         func resolvedReminderList() throws -> ReminderListOption {
-            ReminderListOption(identifier: calendarIdentifier, title: "AntaTODO", isDefault: true)
+            ReminderListOption(identifier: calendarIdentifier, title: AppIdentity.defaultReminderListName, isDefault: true)
         }
 
         func availableReminderLists() throws -> [ReminderListOption] {
@@ -816,7 +926,7 @@ final class LocalMetadataTests: XCTestCase {
                 creationDate: nil,
                 lastModifiedDate: nil,
                 reminderListIdentifier: calendarIdentifier,
-                reminderListTitle: "AntaTODO"
+                reminderListTitle: AppIdentity.defaultReminderListName
             )
             reminders.append(snapshot)
             return snapshot

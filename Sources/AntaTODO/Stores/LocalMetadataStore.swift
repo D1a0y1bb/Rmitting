@@ -9,15 +9,8 @@ struct LocalMetadataStore {
             self.fileURL = fileURL
             self.legacyFileURLs = legacyFileURLs ?? []
         } else {
-            let baseURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            self.fileURL = baseURL
-                .appendingPathComponent(AppIdentity.metadataDirectoryName, isDirectory: true)
-                .appendingPathComponent("metadata.json")
-            self.legacyFileURLs = legacyFileURLs ?? AppIdentity.previousMetadataDirectoryNames.map { directoryName in
-                baseURL
-                    .appendingPathComponent(directoryName, isDirectory: true)
-                    .appendingPathComponent("metadata.json")
-            }
+            self.fileURL = AppIdentity.metadataFileURL
+            self.legacyFileURLs = legacyFileURLs ?? AppIdentity.legacyMetadataFileURLs
         }
     }
 

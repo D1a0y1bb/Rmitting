@@ -21,9 +21,21 @@ enum SystemSettings {
     }
 
     static func showMetadataFile() {
-        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(AppIdentity.metadataDirectoryName, isDirectory: true)
-            .appendingPathComponent("metadata.json")
-        NSWorkspace.shared.activateFileViewerSelecting([url])
+        NSWorkspace.shared.activateFileViewerSelecting([AppIdentity.metadataFileURL])
+    }
+
+    static func openRemindersApp() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.reminders") {
+            NSWorkspace.shared.openApplication(
+                at: url,
+                configuration: NSWorkspace.OpenConfiguration(),
+                completionHandler: nil
+            )
+        }
+    }
+
+    static func copyMetadataPathToPasteboard() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(AppIdentity.metadataFileURL.path, forType: .string)
     }
 }

@@ -112,22 +112,28 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
     var title: String
     var notes: String?
     var groupID: String
+    var sectionID: String?
     var sortOrder: Double
     var wasCompleted: Bool
     var priority: Int
     var dueDate: Date?
     var deletedAt: Date
+    var reminderListIdentifier: String?
+    var reminderListTitle: String?
 
     enum CodingKeys: String, CodingKey {
         case id
         case title
         case notes
         case groupID
+        case sectionID
         case sortOrder
         case wasCompleted
         case priority
         case dueDate
         case deletedAt
+        case reminderListIdentifier
+        case reminderListTitle
     }
 
     init(
@@ -135,21 +141,27 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         title: String,
         notes: String? = nil,
         groupID: String,
+        sectionID: String? = nil,
         sortOrder: Double,
         wasCompleted: Bool,
         priority: Int = 0,
         dueDate: Date? = nil,
-        deletedAt: Date
+        deletedAt: Date,
+        reminderListIdentifier: String? = nil,
+        reminderListTitle: String? = nil
     ) {
         self.id = id
         self.title = title
         self.notes = notes
         self.groupID = groupID
+        self.sectionID = sectionID
         self.sortOrder = sortOrder
         self.wasCompleted = wasCompleted
         self.priority = priority
         self.dueDate = dueDate
         self.deletedAt = deletedAt
+        self.reminderListIdentifier = reminderListIdentifier
+        self.reminderListTitle = reminderListTitle
     }
 
     init(from decoder: Decoder) throws {
@@ -159,11 +171,14 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         title = try container.decode(String.self, forKey: .title)
         notes = try container.decodeIfPresent(String.self, forKey: .notes)
         groupID = try container.decode(String.self, forKey: .groupID)
+        sectionID = try container.decodeIfPresent(String.self, forKey: .sectionID)
         sortOrder = try container.decode(Double.self, forKey: .sortOrder)
         wasCompleted = try container.decode(Bool.self, forKey: .wasCompleted)
         priority = try container.decodeIfPresent(Int.self, forKey: .priority) ?? 0
         dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
         deletedAt = try container.decode(Date.self, forKey: .deletedAt)
+        reminderListIdentifier = try container.decodeIfPresent(String.self, forKey: .reminderListIdentifier)
+        reminderListTitle = try container.decodeIfPresent(String.self, forKey: .reminderListTitle)
     }
 }
 
@@ -180,12 +195,35 @@ struct AppPreferences: Codable, Equatable {
     var isPinned: Bool
     var windowFrame: WindowFrame?
     var reminderListIdentifier: String?
+    var allDayNotificationEnabled: Bool
+    var allDayNotificationHour: Int
+    var allDayNotificationMinute: Int
+    var allDayRemindersBecomeOverdueNextDay: Bool
+    var badgeIncludesTodayDue: Bool
+    var manualTimeZoneEnabled: Bool
+    var assignmentNotificationsMuted: Bool
+    var addReminderSuggestionsEnabled: Bool
+    var shoppingAutoLanguageEnabled: Bool
+    var shoppingLanguageIdentifier: String?
+    var shoppingCategoryLearningResetAt: Date?
 
     static let defaults = AppPreferences(
         selectedGroupID: TodoGroup.inbox.id,
         showCompleted: false,
         isPinned: true,
-        windowFrame: nil
+        windowFrame: nil,
+        reminderListIdentifier: nil,
+        allDayNotificationEnabled: true,
+        allDayNotificationHour: 9,
+        allDayNotificationMinute: 0,
+        allDayRemindersBecomeOverdueNextDay: true,
+        badgeIncludesTodayDue: false,
+        manualTimeZoneEnabled: false,
+        assignmentNotificationsMuted: false,
+        addReminderSuggestionsEnabled: true,
+        shoppingAutoLanguageEnabled: true,
+        shoppingLanguageIdentifier: nil,
+        shoppingCategoryLearningResetAt: nil
     )
 
     init(
@@ -193,13 +231,76 @@ struct AppPreferences: Codable, Equatable {
         showCompleted: Bool,
         isPinned: Bool,
         windowFrame: WindowFrame?,
-        reminderListIdentifier: String? = nil
+        reminderListIdentifier: String? = nil,
+        allDayNotificationEnabled: Bool = true,
+        allDayNotificationHour: Int = 9,
+        allDayNotificationMinute: Int = 0,
+        allDayRemindersBecomeOverdueNextDay: Bool = true,
+        badgeIncludesTodayDue: Bool = false,
+        manualTimeZoneEnabled: Bool = false,
+        assignmentNotificationsMuted: Bool = false,
+        addReminderSuggestionsEnabled: Bool = true,
+        shoppingAutoLanguageEnabled: Bool = true,
+        shoppingLanguageIdentifier: String? = nil,
+        shoppingCategoryLearningResetAt: Date? = nil
     ) {
         self.selectedGroupID = selectedGroupID
         self.showCompleted = showCompleted
         self.isPinned = isPinned
         self.windowFrame = windowFrame
         self.reminderListIdentifier = reminderListIdentifier
+        self.allDayNotificationEnabled = allDayNotificationEnabled
+        self.allDayNotificationHour = allDayNotificationHour
+        self.allDayNotificationMinute = allDayNotificationMinute
+        self.allDayRemindersBecomeOverdueNextDay = allDayRemindersBecomeOverdueNextDay
+        self.badgeIncludesTodayDue = badgeIncludesTodayDue
+        self.manualTimeZoneEnabled = manualTimeZoneEnabled
+        self.assignmentNotificationsMuted = assignmentNotificationsMuted
+        self.addReminderSuggestionsEnabled = addReminderSuggestionsEnabled
+        self.shoppingAutoLanguageEnabled = shoppingAutoLanguageEnabled
+        self.shoppingLanguageIdentifier = shoppingLanguageIdentifier
+        self.shoppingCategoryLearningResetAt = shoppingCategoryLearningResetAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case selectedGroupID
+        case showCompleted
+        case isPinned
+        case windowFrame
+        case reminderListIdentifier
+        case allDayNotificationEnabled
+        case allDayNotificationHour
+        case allDayNotificationMinute
+        case allDayRemindersBecomeOverdueNextDay
+        case badgeIncludesTodayDue
+        case manualTimeZoneEnabled
+        case assignmentNotificationsMuted
+        case addReminderSuggestionsEnabled
+        case shoppingAutoLanguageEnabled
+        case shoppingLanguageIdentifier
+        case shoppingCategoryLearningResetAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let defaults = Self.defaults
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        selectedGroupID = try container.decodeIfPresent(String.self, forKey: .selectedGroupID) ?? defaults.selectedGroupID
+        showCompleted = try container.decodeIfPresent(Bool.self, forKey: .showCompleted) ?? defaults.showCompleted
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? defaults.isPinned
+        windowFrame = try container.decodeIfPresent(WindowFrame.self, forKey: .windowFrame)
+        reminderListIdentifier = try container.decodeIfPresent(String.self, forKey: .reminderListIdentifier)
+        allDayNotificationEnabled = try container.decodeIfPresent(Bool.self, forKey: .allDayNotificationEnabled) ?? defaults.allDayNotificationEnabled
+        allDayNotificationHour = try container.decodeIfPresent(Int.self, forKey: .allDayNotificationHour) ?? defaults.allDayNotificationHour
+        allDayNotificationMinute = try container.decodeIfPresent(Int.self, forKey: .allDayNotificationMinute) ?? defaults.allDayNotificationMinute
+        allDayRemindersBecomeOverdueNextDay = try container.decodeIfPresent(Bool.self, forKey: .allDayRemindersBecomeOverdueNextDay) ?? defaults.allDayRemindersBecomeOverdueNextDay
+        badgeIncludesTodayDue = try container.decodeIfPresent(Bool.self, forKey: .badgeIncludesTodayDue) ?? defaults.badgeIncludesTodayDue
+        manualTimeZoneEnabled = try container.decodeIfPresent(Bool.self, forKey: .manualTimeZoneEnabled) ?? defaults.manualTimeZoneEnabled
+        assignmentNotificationsMuted = try container.decodeIfPresent(Bool.self, forKey: .assignmentNotificationsMuted) ?? defaults.assignmentNotificationsMuted
+        addReminderSuggestionsEnabled = try container.decodeIfPresent(Bool.self, forKey: .addReminderSuggestionsEnabled) ?? defaults.addReminderSuggestionsEnabled
+        shoppingAutoLanguageEnabled = try container.decodeIfPresent(Bool.self, forKey: .shoppingAutoLanguageEnabled) ?? defaults.shoppingAutoLanguageEnabled
+        shoppingLanguageIdentifier = try container.decodeIfPresent(String.self, forKey: .shoppingLanguageIdentifier)
+        shoppingCategoryLearningResetAt = try container.decodeIfPresent(Date.self, forKey: .shoppingCategoryLearningResetAt)
     }
 }
 

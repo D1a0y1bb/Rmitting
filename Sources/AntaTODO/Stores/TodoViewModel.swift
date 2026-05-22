@@ -24,6 +24,17 @@ final class TodoViewModel {
     var isPinned: Bool
     var savedWindowFrame: WindowFrame?
     var reminderListIdentifier: String?
+    var allDayNotificationEnabled: Bool
+    var allDayNotificationHour: Int
+    var allDayNotificationMinute: Int
+    var allDayRemindersBecomeOverdueNextDay: Bool
+    var badgeIncludesTodayDue: Bool
+    var manualTimeZoneEnabled: Bool
+    var assignmentNotificationsMuted: Bool
+    var addReminderSuggestionsEnabled: Bool
+    var shoppingAutoLanguageEnabled: Bool
+    var shoppingLanguageIdentifier: String?
+    var shoppingCategoryLearningResetAt: Date?
     var reminderLists: [ReminderListOption] = [.antaDefault]
     var items: [TodoItem] = []
     var deletedItems: [DeletedTodoItem]
@@ -47,6 +58,17 @@ final class TodoViewModel {
         self.showCompleted = metadata.preferences.showCompleted
         self.isPinned = metadata.preferences.isPinned
         self.savedWindowFrame = metadata.preferences.windowFrame
+        self.allDayNotificationEnabled = metadata.preferences.allDayNotificationEnabled
+        self.allDayNotificationHour = metadata.preferences.allDayNotificationHour
+        self.allDayNotificationMinute = metadata.preferences.allDayNotificationMinute
+        self.allDayRemindersBecomeOverdueNextDay = metadata.preferences.allDayRemindersBecomeOverdueNextDay
+        self.badgeIncludesTodayDue = metadata.preferences.badgeIncludesTodayDue
+        self.manualTimeZoneEnabled = metadata.preferences.manualTimeZoneEnabled
+        self.assignmentNotificationsMuted = metadata.preferences.assignmentNotificationsMuted
+        self.addReminderSuggestionsEnabled = metadata.preferences.addReminderSuggestionsEnabled
+        self.shoppingAutoLanguageEnabled = metadata.preferences.shoppingAutoLanguageEnabled
+        self.shoppingLanguageIdentifier = metadata.preferences.shoppingLanguageIdentifier
+        self.shoppingCategoryLearningResetAt = metadata.preferences.shoppingCategoryLearningResetAt
         self.itemMetadata = metadata.items
         self.archivedReminderIDs = metadata.archivedReminderIDs
         self.deletedItems = metadata.deletedItems
@@ -210,6 +232,27 @@ final class TodoViewModel {
 
     var reminderListsSummary: String {
         "\(reminderLists.compactMap(\.identifier).count) 个系统列表"
+    }
+
+    var allDayNotificationDate: Date {
+        get {
+            var components = DateComponents()
+            components.calendar = Calendar.autoupdatingCurrent
+            components.timeZone = .autoupdatingCurrent
+            components.year = 2001
+            components.month = 1
+            components.day = 1
+            components.hour = allDayNotificationHour
+            components.minute = allDayNotificationMinute
+            return components.date ?? Date(timeIntervalSinceReferenceDate: 0)
+        }
+        set {
+            let components = Calendar.autoupdatingCurrent.dateComponents([.hour, .minute], from: newValue)
+            setAllDayNotificationTime(
+                hour: components.hour ?? allDayNotificationHour,
+                minute: components.minute ?? allDayNotificationMinute
+            )
+        }
     }
 
     func start() async {
@@ -461,11 +504,14 @@ final class TodoViewModel {
                         title: itemForDeletion.title,
                         notes: itemForDeletion.notes,
                         groupID: itemForDeletion.groupID,
+                        sectionID: itemForDeletion.sectionID,
                         sortOrder: itemForDeletion.sortOrder,
                         wasCompleted: itemForDeletion.isCompleted,
                         priority: itemForDeletion.priority,
                         dueDate: itemForDeletion.dueDate,
-                        deletedAt: Date()
+                        deletedAt: Date(),
+                        reminderListIdentifier: itemForDeletion.reminderListIdentifier,
+                        reminderListTitle: itemForDeletion.reminderListTitle
                     ),
                     at: 0
                 )
@@ -554,6 +600,10 @@ final class TodoViewModel {
         guard accessState.allowsReadWrite else { return }
 
         let groupID = groups.contains(where: { $0.id == item.groupID }) ? item.groupID : TodoGroup.inbox.id
+        let reminderListIdentifier = restorableReminderListIdentifier(item.reminderListIdentifier)
+        let preferredSectionScopeID = reminderListIdentifier.map(sectionScopeID(forReminderListID:))
+        let sectionID = preferredSectionScopeID.flatMap { validSectionID(item.sectionID, in: $0) }
+            ?? validSectionID(item.sectionID, in: sectionScopeID(forGroupID: groupID))
 
         do {
             let snapshot = try reminderStore.createReminder(
@@ -562,10 +612,11 @@ final class TodoViewModel {
                 notes: item.notes,
                 priority: item.priority,
                 dueDate: item.dueDate,
-                calendarIdentifier: nil
+                calendarIdentifier: reminderListIdentifier
             )
             itemMetadata[snapshot.id] = TodoItemMetadata(
                 groupID: groupID,
+                sectionID: sectionID,
                 sortOrder: nextSortOrder(in: groupID),
                 externalID: snapshot.externalID
             )
@@ -637,7 +688,11 @@ final class TodoViewModel {
         guard !trimmed.isEmpty,
               let index = sections.firstIndex(where: { $0.id == id }) else { return }
 
-        sections[index].name = trimmed
+        sections[index].name = uniqueSectionName(
+            trimmed,
+            in: sections[index].scopeID,
+            excluding: id
+        )
         persistMetadata()
     }
 
@@ -730,6 +785,66 @@ final class TodoViewModel {
 
     func setPinned(_ value: Bool) {
         isPinned = value
+        persistMetadata()
+    }
+
+    func setDefaultReminderList(identifier: String?) {
+        guard reminderLists.contains(where: { $0.identifier == identifier }) else { return }
+
+        reminderListIdentifier = identifier
+        reminderStore.setCalendarIdentifier(identifier)
+        loadReminderLists()
+        persistMetadata()
+    }
+
+    func setAllDayNotificationEnabled(_ value: Bool) {
+        allDayNotificationEnabled = value
+        persistMetadata()
+    }
+
+    func setAllDayNotificationTime(hour: Int, minute: Int) {
+        allDayNotificationHour = min(max(hour, 0), 23)
+        allDayNotificationMinute = min(max(minute, 0), 59)
+        persistMetadata()
+    }
+
+    func setAllDayRemindersBecomeOverdueNextDay(_ value: Bool) {
+        allDayRemindersBecomeOverdueNextDay = value
+        persistMetadata()
+    }
+
+    func setBadgeIncludesTodayDue(_ value: Bool) {
+        badgeIncludesTodayDue = value
+        persistMetadata()
+    }
+
+    func setManualTimeZoneEnabled(_ value: Bool) {
+        manualTimeZoneEnabled = value
+        persistMetadata()
+    }
+
+    func setAssignmentNotificationsMuted(_ value: Bool) {
+        assignmentNotificationsMuted = value
+        persistMetadata()
+    }
+
+    func setAddReminderSuggestionsEnabled(_ value: Bool) {
+        addReminderSuggestionsEnabled = value
+        persistMetadata()
+    }
+
+    func setShoppingAutoLanguageEnabled(_ value: Bool) {
+        shoppingAutoLanguageEnabled = value
+        persistMetadata()
+    }
+
+    func setShoppingLanguageIdentifier(_ identifier: String?) {
+        shoppingLanguageIdentifier = identifier
+        persistMetadata()
+    }
+
+    func resetShoppingCategoryLearning() {
+        shoppingCategoryLearningResetAt = Date()
         persistMetadata()
     }
 
@@ -1001,7 +1116,18 @@ final class TodoViewModel {
                 showCompleted: showCompleted,
                 isPinned: isPinned,
                 windowFrame: savedWindowFrame,
-                reminderListIdentifier: reminderListIdentifier
+                reminderListIdentifier: reminderListIdentifier,
+                allDayNotificationEnabled: allDayNotificationEnabled,
+                allDayNotificationHour: allDayNotificationHour,
+                allDayNotificationMinute: allDayNotificationMinute,
+                allDayRemindersBecomeOverdueNextDay: allDayRemindersBecomeOverdueNextDay,
+                badgeIncludesTodayDue: badgeIncludesTodayDue,
+                manualTimeZoneEnabled: manualTimeZoneEnabled,
+                assignmentNotificationsMuted: assignmentNotificationsMuted,
+                addReminderSuggestionsEnabled: addReminderSuggestionsEnabled,
+                shoppingAutoLanguageEnabled: shoppingAutoLanguageEnabled,
+                shoppingLanguageIdentifier: shoppingLanguageIdentifier,
+                shoppingCategoryLearningResetAt: shoppingCategoryLearningResetAt
             )
         )
         metadata.repair()
@@ -1037,10 +1163,10 @@ final class TodoViewModel {
             }
     }
 
-    private func uniqueSectionName(_ name: String, in scopeID: String) -> String {
+    private func uniqueSectionName(_ name: String, in scopeID: String, excluding excludedID: String? = nil) -> String {
         let existingNames = Set(
             sections
-                .filter { $0.scopeID == scopeID }
+                .filter { $0.scopeID == scopeID && $0.id != excludedID }
                 .map(\.name)
         )
 
@@ -1067,6 +1193,28 @@ final class TodoViewModel {
 
     private func sectionScopeID(forGroupID groupID: String) -> String {
         "group:\(groupID)"
+    }
+
+    private func sectionScopeID(forReminderListID reminderListID: String) -> String {
+        "reminderList:\(reminderListID)"
+    }
+
+    private func validSectionID(_ sectionID: String?, in scopeID: String) -> String? {
+        guard let sectionID,
+              sections.contains(where: { $0.id == sectionID && $0.scopeID == scopeID }) else {
+            return nil
+        }
+
+        return sectionID
+    }
+
+    private func restorableReminderListIdentifier(_ identifier: String?) -> String? {
+        guard let identifier,
+              reminderLists.contains(where: { $0.identifier == identifier }) else {
+            return nil
+        }
+
+        return identifier
     }
 
     private func normalizedNotes(_ notes: String?) -> String? {

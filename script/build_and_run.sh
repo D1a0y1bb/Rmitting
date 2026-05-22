@@ -83,11 +83,15 @@ cat >"$INFO_PLIST" <<PLIST
 <dict>
   <key>CFBundleExecutable</key>
   <string>$APP_NAME</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh-Hans</string>
   <key>CFBundleIconFile</key>
   <string>$APP_ICON_NAME</string>
   <key>CFBundleIdentifier</key>
   <string>$BUNDLE_ID</string>
   <key>CFBundleName</key>
+  <string>$APP_NAME</string>
+  <key>CFBundleDisplayName</key>
   <string>$APP_NAME</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
@@ -101,6 +105,8 @@ cat >"$INFO_PLIST" <<PLIST
   <string>NSApplication</string>
   <key>NSRemindersFullAccessUsageDescription</key>
   <string>Rmitting 需要读写提醒事项，用于同步待办、备注、优先级和截止时间。</string>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright © 2026 Rmitting. 保留一切权利。</string>
 </dict>
 </plist>
 PLIST

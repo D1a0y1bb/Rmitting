@@ -21,6 +21,12 @@ struct AntaTODOApp: App {
         .defaultLaunchBehavior(.presented)
         .defaultSize(width: 980, height: 640)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("关于 \(AppIdentity.displayName)") {
+                    AboutPanel.show()
+                }
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("新增待办") {
                     Task { await model.addTodoOrFocusComposer() }
