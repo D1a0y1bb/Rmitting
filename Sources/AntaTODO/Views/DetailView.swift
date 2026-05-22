@@ -3,6 +3,7 @@ import SwiftUI
 struct DetailView: View {
     @Environment(TodoViewModel.self) private var model
     @Binding var searchText: String
+    @State private var collapsedSectionIDs: Set<String> = []
 
     var body: some View {
         @Bindable var model = model
@@ -21,13 +22,27 @@ struct DetailView: View {
                     }
                 }
             } else {
-                if model.canAddTodoInCurrentScope {
+                if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope {
                     Section {
                         ComposerView(newTitle: $model.newTitle)
                     }
                 }
 
-                if filteredItems.isEmpty {
+                if model.shouldShowSectionsInCurrentScope {
+                    ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
+                        Section {
+                            if !collapsedSectionIDs.contains(bucket.id) {
+                                SectionComposerView(sectionID: bucket.section?.id)
+
+                                ForEach(bucket.items) { item in
+                                    sectionedRow(item)
+                                }
+                            }
+                        } header: {
+                            sectionHeader(for: bucket, index: index)
+                        }
+                    }
+                } else if filteredItems.isEmpty {
                     EmptyTodoRow()
                 } else {
                     Section {
@@ -80,6 +95,76 @@ struct DetailView: View {
             searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var sectionBuckets: [TodoSectionBucket] {
+        guard let scopeID = model.currentSectionScopeID else { return [] }
+
+        let sections = model.currentSections
+        let sectionIDs = Set(sections.map(\.id))
+        var buckets = sections.map { section in
+            TodoSectionBucket(
+                id: section.id,
+                title: section.name,
+                section: section,
+                items: filteredItems.filter { $0.sectionID == section.id }
+            )
+        }
+
+        let otherItems = filteredItems.filter { item in
+            guard let sectionID = item.sectionID else { return true }
+            return !sectionIDs.contains(sectionID)
+        }
+
+        if !otherItems.isEmpty || !sections.isEmpty {
+            buckets.append(
+                TodoSectionBucket(
+                    id: TodoSection.otherID(for: scopeID),
+                    title: "其他",
+                    section: nil,
+                    items: otherItems
+                )
+            )
+        }
+
+        return buckets
+    }
+
+    @ViewBuilder
+    private func sectionHeader(for bucket: TodoSectionBucket, index: Int) -> some View {
+        if index == 0 {
+            VStack(alignment: .leading, spacing: 12) {
+                DetailSectionHeader()
+                TodoSectionHeaderView(
+                    bucket: bucket,
+                    isCollapsed: collapsedSectionIDs.contains(bucket.id),
+                    toggle: { toggleSection(bucket.id) }
+                )
+            }
+        } else {
+            TodoSectionHeaderView(
+                bucket: bucket,
+                isCollapsed: collapsedSectionIDs.contains(bucket.id),
+                toggle: { toggleSection(bucket.id) }
+            )
+        }
+    }
+
+    private func toggleSection(_ id: String) {
+        if collapsedSectionIDs.contains(id) {
+            collapsedSectionIDs.remove(id)
+        } else {
+            collapsedSectionIDs.insert(id)
+        }
+    }
+
+    @ViewBuilder
+    private func sectionedRow(_ item: TodoItem) -> some View {
+        if canReorder {
+            reorderableRow(item)
+        } else {
+            TodoRowView(item: item)
+        }
+    }
+
     private func reorderableRow(_ item: TodoItem) -> some View {
         TodoRowView(item: item)
             .draggable(item.id)
@@ -88,6 +173,126 @@ struct DetailView: View {
                 model.moveVisibleItem(id: draggedID, before: item.id)
                 return true
             }
+    }
+}
+
+private struct TodoSectionBucket: Identifiable {
+    let id: String
+    let title: String
+    let section: TodoSection?
+    let items: [TodoItem]
+}
+
+private struct TodoSectionHeaderView: View {
+    @Environment(TodoViewModel.self) private var model
+    let bucket: TodoSectionBucket
+    let isCollapsed: Bool
+    let toggle: () -> Void
+
+    @State private var renamingSection: TodoSection?
+    @State private var sectionPendingDeletion: TodoSection?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(bucket.title)
+                .font(.headline)
+
+            Spacer()
+
+            Button(action: toggle) {
+                Label(isCollapsed ? "展开分区" : "收起分区", systemImage: isCollapsed ? "chevron.right" : "chevron.down")
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help(isCollapsed ? "展开分区" : "收起分区")
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let section = bucket.section {
+                Button {
+                    renamingSection = section
+                } label: {
+                    Label("重命名分区", systemImage: "pencil")
+                }
+
+                Button(role: .destructive) {
+                    sectionPendingDeletion = section
+                } label: {
+                    Label("删除分区", systemImage: "trash")
+                }
+            }
+        }
+        .sheet(item: $renamingSection) { section in
+            RenameSectionSheet(section: section) {
+                renamingSection = nil
+            }
+        }
+        .confirmationDialog(
+            "删除分区？",
+            isPresented: Binding(
+                get: { sectionPendingDeletion != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        sectionPendingDeletion = nil
+                    }
+                }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除分区", role: .destructive) {
+                guard let section = sectionPendingDeletion else { return }
+                model.deleteSection(id: section.id)
+                sectionPendingDeletion = nil
+            }
+
+            Button("取消", role: .cancel) {
+                sectionPendingDeletion = nil
+            }
+        } message: {
+            Text("分区里的待办会移到“其他”。")
+        }
+    }
+}
+
+private struct RenameSectionSheet: View {
+    @Environment(TodoViewModel.self) private var model
+    let section: TodoSection
+    let onClose: () -> Void
+
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Form {
+            TextField("名称", text: $name)
+                .focused($focused)
+                .onSubmit(save)
+
+            HStack {
+                Spacer()
+
+                Button("取消") {
+                    onClose()
+                }
+
+                Button("保存") {
+                    save()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(16)
+        .frame(width: 320)
+        .onAppear {
+            name = section.name
+            focused = true
+        }
+    }
+
+    private func save() {
+        model.renameSection(id: section.id, to: name)
+        onClose()
     }
 }
 

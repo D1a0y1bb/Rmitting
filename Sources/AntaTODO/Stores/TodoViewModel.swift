@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class TodoViewModel {
-    private let reminderStore: ReminderStore
+    private let reminderStore: any ReminderStoring
     private let metadataStore: LocalMetadataStore
     private var itemMetadata: [String: TodoItemMetadata]
     private var archivedReminderIDs: Set<String>
@@ -17,6 +17,7 @@ final class TodoViewModel {
 
     var accessState: ReminderAccessState = .unknown
     var groups: [TodoGroup]
+    var sections: [TodoSection]
     var selectedGroupID: String
     var selectedScope: SidebarScope
     var showCompleted: Bool
@@ -29,16 +30,18 @@ final class TodoViewModel {
     var newTitle = ""
     var newGroupName = ""
     var renameGroupName = ""
+    var newTodoFocusSectionID: String?
     var newTodoFocusToken = UUID()
     var isLoading = false
     var errorMessage: String?
 
-    init(reminderStore: ReminderStore, metadataStore: LocalMetadataStore) {
+    init(reminderStore: any ReminderStoring, metadataStore: LocalMetadataStore) {
         self.reminderStore = reminderStore
         self.metadataStore = metadataStore
 
         let metadata = metadataStore.load()
         self.groups = metadata.groups
+        self.sections = metadata.sections
         self.selectedGroupID = metadata.preferences.selectedGroupID
         self.selectedScope = .group(metadata.preferences.selectedGroupID)
         self.showCompleted = metadata.preferences.showCompleted
@@ -159,6 +162,23 @@ final class TodoViewModel {
         selectedScope.acceptsNewTodos
     }
 
+    var canAddSectionInCurrentScope: Bool {
+        currentSectionScopeID != nil
+    }
+
+    var currentSectionScopeID: String? {
+        sectionScopeID(for: selectedScope)
+    }
+
+    var currentSections: [TodoSection] {
+        guard let scopeID = currentSectionScopeID else { return [] }
+        return sections(in: scopeID)
+    }
+
+    var shouldShowSectionsInCurrentScope: Bool {
+        currentSectionScopeID != nil && !currentSections.isEmpty
+    }
+
     var canArchiveCompletedInCurrentScope: Bool {
         items.contains { item in
             switch selectedScope {
@@ -247,7 +267,25 @@ final class TodoViewModel {
 
     func addTodo() async {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, accessState.allowsReadWrite, canAddTodoInCurrentScope else { return }
+        if await addTodo(title: title, sectionID: nil) {
+            newTitle = ""
+        }
+    }
+
+    @discardableResult
+    func addTodo(title rawTitle: String, sectionID: String?) async -> Bool {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, accessState.allowsReadWrite, canAddTodoInCurrentScope else { return false }
+
+        let resolvedSectionID: String?
+        if let sectionID {
+            guard let scopeID = currentSectionScopeID,
+                  sections.contains(where: { $0.id == sectionID && $0.scopeID == scopeID }) else { return false }
+
+            resolvedSectionID = sectionID
+        } else {
+            resolvedSectionID = nil
+        }
 
         errorMessage = nil
 
@@ -256,20 +294,26 @@ final class TodoViewModel {
             let metadataGroupID = groupIDForNewTodoMetadata()
             let snapshot = try reminderStore.createReminder(
                 title: title,
+                isCompleted: false,
+                notes: nil,
+                priority: 0,
+                dueDate: nil,
                 calendarIdentifier: reminderListIdentifier
             )
-            newTitle = ""
 
             itemMetadata[snapshot.id] = TodoItemMetadata(
                 groupID: metadataGroupID,
+                sectionID: resolvedSectionID,
                 sortOrder: nextSortOrder(in: metadataGroupID),
                 externalID: snapshot.externalID
             )
             archivedReminderIDs.remove(snapshot.id)
             persistMetadata()
             await refresh()
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -284,12 +328,13 @@ final class TodoViewModel {
         }
     }
 
-    func focusComposerForNewTodo() {
+    func focusComposerForNewTodo(sectionID: String? = nil) {
         if !canAddTodoInCurrentScope {
             selectedScope = .group(selectedGroupID)
             persistMetadata()
         }
 
+        newTodoFocusSectionID = sectionID
         newTodoFocusToken = UUID()
     }
 
@@ -440,6 +485,7 @@ final class TodoViewModel {
 
         itemMetadata[id] = TodoItemMetadata(
             groupID: groupID,
+            sectionID: nil,
             sortOrder: nextSortOrder(in: groupID),
             externalID: itemMetadata[id]?.externalID
         )
@@ -464,6 +510,7 @@ final class TodoViewModel {
         for (index, item) in ordered.enumerated() {
             itemMetadata[item.id] = TodoItemMetadata(
                 groupID: item.groupID,
+                sectionID: item.sectionID,
                 sortOrder: Double(index),
                 externalID: itemMetadata[item.id]?.externalID
             )
@@ -482,11 +529,18 @@ final class TodoViewModel {
 
         let movingItem = ordered.remove(at: sourceIndex)
         let destinationIndex = ordered.firstIndex(where: { $0.id == targetID }) ?? ordered.endIndex
+        let currentSectionIDs = Set(currentSections.map(\.id))
+        let rawTargetSectionID = ordered.indices.contains(destinationIndex) ? ordered[destinationIndex].sectionID : nil
+        let targetSectionID = rawTargetSectionID.flatMap { currentSectionIDs.contains($0) ? $0 : nil }
         ordered.insert(movingItem, at: destinationIndex)
 
         for (index, item) in ordered.enumerated() {
+            let sectionID = item.id == id && !currentSectionIDs.isEmpty
+                ? targetSectionID
+                : item.sectionID
             itemMetadata[item.id] = TodoItemMetadata(
                 groupID: item.groupID,
+                sectionID: sectionID,
                 sortOrder: Double(index),
                 externalID: itemMetadata[item.id]?.externalID
             )
@@ -507,7 +561,8 @@ final class TodoViewModel {
                 isCompleted: item.wasCompleted,
                 notes: item.notes,
                 priority: item.priority,
-                dueDate: item.dueDate
+                dueDate: item.dueDate,
+                calendarIdentifier: nil
             )
             itemMetadata[snapshot.id] = TodoItemMetadata(
                 groupID: groupID,
@@ -559,6 +614,75 @@ final class TodoViewModel {
         persistMetadata()
     }
 
+    func addSection(named name: String) {
+        guard let scopeID = currentSectionScopeID else { return }
+
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let sectionName = uniqueSectionName(trimmed, in: scopeID)
+
+        sections.append(
+            TodoSection(
+                id: UUID().uuidString,
+                scopeID: scopeID,
+                name: sectionName,
+                sortOrder: nextSectionSortOrder(in: scopeID)
+            )
+        )
+        persistMetadata()
+    }
+
+    func renameSection(id: String, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let index = sections.firstIndex(where: { $0.id == id }) else { return }
+
+        sections[index].name = trimmed
+        persistMetadata()
+    }
+
+    func deleteSection(id: String) {
+        guard sections.contains(where: { $0.id == id }) else { return }
+
+        sections.removeAll { $0.id == id }
+        for (itemID, metadata) in itemMetadata where metadata.sectionID == id {
+            itemMetadata[itemID] = TodoItemMetadata(
+                groupID: metadata.groupID,
+                sectionID: nil,
+                sortOrder: metadata.sortOrder,
+                externalID: metadata.externalID
+            )
+        }
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
+    func moveTodo(id: String, toSection sectionID: String?) {
+        guard let item = items.first(where: { $0.id == id }),
+              let metadata = itemMetadata[id] else { return }
+
+        let resolvedSectionID: String?
+        if let sectionID {
+            guard let scopeID = currentSectionScopeID,
+                  sections.contains(where: { $0.id == sectionID && $0.scopeID == scopeID }) else { return }
+            resolvedSectionID = sectionID
+        } else {
+            resolvedSectionID = nil
+        }
+
+        itemMetadata[id] = TodoItemMetadata(
+            groupID: metadata.groupID,
+            sectionID: resolvedSectionID,
+            sortOrder: metadata.sortOrder,
+            externalID: metadata.externalID
+        )
+        if let index = items.firstIndex(where: { $0.id == item.id }) {
+            items[index].sectionID = resolvedSectionID
+        }
+        applyMetadataToCurrentItems()
+        persistMetadata()
+    }
+
     func deleteSelectedGroup() {
         guard case let .group(groupToDelete) = selectedScope,
               groupToDelete != TodoGroup.inbox.id else { return }
@@ -570,11 +694,13 @@ final class TodoViewModel {
         for (id, metadata) in itemMetadata where metadata.groupID == groupToDelete {
             itemMetadata[id] = TodoItemMetadata(
                 groupID: TodoGroup.inbox.id,
+                sectionID: nil,
                 sortOrder: nextSortOrder(in: TodoGroup.inbox.id),
                 externalID: metadata.externalID
             )
         }
 
+        sections.removeAll { $0.scopeID == sectionScopeID(forGroupID: groupToDelete) }
         persistMetadata()
         applyMetadataToCurrentItems()
     }
@@ -765,6 +891,7 @@ final class TodoViewModel {
                let existingMetadata = metadataByExternalID[externalID] {
                 itemMetadata[snapshot.id] = TodoItemMetadata(
                     groupID: existingMetadata.metadata.groupID,
+                    sectionID: existingMetadata.metadata.sectionID,
                     sortOrder: existingMetadata.metadata.sortOrder,
                     externalID: externalID
                 )
@@ -772,6 +899,7 @@ final class TodoViewModel {
             } else {
                 itemMetadata[snapshot.id] = TodoItemMetadata(
                     groupID: TodoGroup.inbox.id,
+                    sectionID: nil,
                     sortOrder: nextSortOrder(in: TodoGroup.inbox.id),
                     externalID: snapshot.externalID
                 )
@@ -816,6 +944,7 @@ final class TodoViewModel {
                 priority: snapshot.priority,
                 dueDate: snapshot.dueDate,
                 groupID: metadata.groupID,
+                sectionID: metadata.sectionID,
                 sortOrder: metadata.sortOrder,
                 isArchived: archivedReminderIDs.contains(snapshot.id),
                 creationDate: snapshot.creationDate,
@@ -832,6 +961,7 @@ final class TodoViewModel {
             let id = items[index].id
             if let metadata = itemMetadata[id] {
                 items[index].groupID = metadata.groupID
+                items[index].sectionID = metadata.sectionID
                 items[index].sortOrder = metadata.sortOrder
             }
             items[index].isArchived = archivedReminderIDs.contains(id)
@@ -849,10 +979,20 @@ final class TodoViewModel {
         return currentMax + 1
     }
 
+    private func nextSectionSortOrder(in scopeID: String) -> Double {
+        let currentMax = sections
+            .filter { $0.scopeID == scopeID }
+            .map(\.sortOrder)
+            .max() ?? -1
+
+        return currentMax + 1
+    }
+
     private func persistMetadata() {
         var metadata = LocalMetadata(
             version: 1,
             groups: groups,
+            sections: sections,
             items: itemMetadata,
             archivedReminderIDs: archivedReminderIDs,
             deletedItems: deletedItems,
@@ -883,6 +1023,50 @@ final class TodoViewModel {
         }
 
         return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+    }
+
+    private func sections(in scopeID: String) -> [TodoSection] {
+        sections
+            .filter { $0.scopeID == scopeID }
+            .sorted { lhs, rhs in
+                if lhs.sortOrder != rhs.sortOrder {
+                    return lhs.sortOrder < rhs.sortOrder
+                }
+
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+    }
+
+    private func uniqueSectionName(_ name: String, in scopeID: String) -> String {
+        let existingNames = Set(
+            sections
+                .filter { $0.scopeID == scopeID }
+                .map(\.name)
+        )
+
+        guard existingNames.contains(name) else { return name }
+
+        var index = 2
+        while existingNames.contains("\(name) \(index)") {
+            index += 1
+        }
+
+        return "\(name) \(index)"
+    }
+
+    private func sectionScopeID(for scope: SidebarScope) -> String? {
+        switch scope {
+        case let .group(id):
+            return groups.contains(where: { $0.id == id }) ? sectionScopeID(forGroupID: id) : nil
+        case let .reminderList(id):
+            return "reminderList:\(id)"
+        case .all, .completed, .archived, .deleted:
+            return nil
+        }
+    }
+
+    private func sectionScopeID(forGroupID groupID: String) -> String {
+        "group:\(groupID)"
     }
 
     private func normalizedNotes(_ notes: String?) -> String? {

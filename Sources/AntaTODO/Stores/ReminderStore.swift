@@ -2,6 +2,31 @@ import EventKit
 import Foundation
 
 @MainActor
+protocol ReminderStoring: AnyObject {
+    func requestAccess() async -> ReminderAccessState
+    func currentAuthorizationState() -> ReminderAccessState
+    func setCalendarIdentifier(_ identifier: String?)
+    func resolvedReminderList() throws -> ReminderListOption
+    func availableReminderLists() throws -> [ReminderListOption]
+    func fetchReminders() async throws -> [ReminderSnapshot]
+    func createReminder(
+        title: String,
+        isCompleted: Bool,
+        notes: String?,
+        priority: Int,
+        dueDate: Date?,
+        calendarIdentifier: String?
+    ) throws -> ReminderSnapshot
+    func updateTitle(id: String, title: String) throws
+    func updateCompletion(id: String, isCompleted: Bool) throws
+    func updateNotes(id: String, notes: String?) throws
+    func updatePriority(id: String, priority: Int) throws
+    func updateDueDate(id: String, dueDate: Date?) throws
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws
+    func deleteReminder(id: String) throws
+}
+
+@MainActor
 final class ReminderStore {
     private let eventStore = EKEventStore()
     private let defaultCalendarName = "AntaTODO"
@@ -382,6 +407,8 @@ final class ReminderStore {
         )
     }
 }
+
+extension ReminderStore: ReminderStoring {}
 
 enum ReminderStoreError: LocalizedError {
     case noReminderSource

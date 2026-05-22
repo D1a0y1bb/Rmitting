@@ -16,6 +16,7 @@ struct TodoItem: Identifiable, Equatable, Hashable {
     var priority: Int
     var dueDate: Date?
     var groupID: String
+    var sectionID: String?
     var sortOrder: Double
     var isArchived: Bool
     var creationDate: Date?
@@ -81,13 +82,26 @@ struct ReminderListOption: Identifiable, Equatable, Hashable, Sendable {
 
 }
 
+struct TodoSection: Identifiable, Codable, Equatable, Hashable {
+    var id: String
+    var scopeID: String
+    var name: String
+    var sortOrder: Double
+
+    static func otherID(for scopeID: String) -> String {
+        "\(scopeID)::other"
+    }
+}
+
 struct TodoItemMetadata: Codable, Equatable {
     var groupID: String
+    var sectionID: String?
     var sortOrder: Double
     var externalID: String?
 
-    init(groupID: String, sortOrder: Double, externalID: String? = nil) {
+    init(groupID: String, sectionID: String? = nil, sortOrder: Double, externalID: String? = nil) {
         self.groupID = groupID
+        self.sectionID = sectionID
         self.sortOrder = sortOrder
         self.externalID = externalID
     }
@@ -192,6 +206,7 @@ struct AppPreferences: Codable, Equatable {
 struct LocalMetadata: Codable, Equatable {
     var version: Int
     var groups: [TodoGroup]
+    var sections: [TodoSection]
     var items: [String: TodoItemMetadata]
     var archivedReminderIDs: Set<String>
     var deletedItems: [DeletedTodoItem]
@@ -200,6 +215,7 @@ struct LocalMetadata: Codable, Equatable {
     static let empty = LocalMetadata(
         version: 1,
         groups: [.inbox],
+        sections: [],
         items: [:],
         archivedReminderIDs: [],
         deletedItems: [],
@@ -209,6 +225,7 @@ struct LocalMetadata: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version
         case groups
+        case sections
         case items
         case archivedReminderIDs
         case deletedItems
@@ -218,6 +235,7 @@ struct LocalMetadata: Codable, Equatable {
     init(
         version: Int,
         groups: [TodoGroup],
+        sections: [TodoSection] = [],
         items: [String: TodoItemMetadata],
         archivedReminderIDs: Set<String>,
         deletedItems: [DeletedTodoItem],
@@ -225,6 +243,7 @@ struct LocalMetadata: Codable, Equatable {
     ) {
         self.version = version
         self.groups = groups
+        self.sections = sections
         self.items = items
         self.archivedReminderIDs = archivedReminderIDs
         self.deletedItems = deletedItems
@@ -236,6 +255,7 @@ struct LocalMetadata: Codable, Equatable {
 
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
         groups = try container.decodeIfPresent([TodoGroup].self, forKey: .groups) ?? [.inbox]
+        sections = try container.decodeIfPresent([TodoSection].self, forKey: .sections) ?? []
         items = try container.decodeIfPresent([String: TodoItemMetadata].self, forKey: .items) ?? [:]
         archivedReminderIDs = try container.decodeIfPresent(Set<String>.self, forKey: .archivedReminderIDs) ?? []
         deletedItems = try container.decodeIfPresent([DeletedTodoItem].self, forKey: .deletedItems) ?? []
@@ -259,6 +279,15 @@ struct LocalMetadata: Codable, Equatable {
         if !groups.contains(where: { $0.id == preferences.selectedGroupID }) {
             preferences.selectedGroupID = TodoGroup.inbox.id
         }
+
+        var seenSectionIDs: Set<String> = []
+        sections = sections
+            .filter {
+                !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                    !$0.scopeID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                    !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                    seenSectionIDs.insert($0.id).inserted
+            }
     }
 }
 

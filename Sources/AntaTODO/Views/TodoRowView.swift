@@ -75,6 +75,26 @@ struct TodoRowView: View {
                 }
             }
 
+            if model.shouldShowSectionsInCurrentScope {
+                Menu("移动到分区") {
+                    Button {
+                        model.moveTodo(id: item.id, toSection: nil)
+                    } label: {
+                        Label("其他", systemImage: isInOtherSection ? "checkmark" : "tray")
+                    }
+                    .disabled(isInOtherSection)
+
+                    ForEach(model.currentSections) { section in
+                        Button {
+                            model.moveTodo(id: item.id, toSection: section.id)
+                        } label: {
+                            Label(section.name, systemImage: item.sectionID == section.id ? "checkmark" : "list.bullet")
+                        }
+                        .disabled(item.sectionID == section.id)
+                    }
+                }
+            }
+
             Menu("移动到清单") {
                 ForEach(model.groups) { group in
                     Button {
@@ -129,6 +149,11 @@ struct TodoRowView: View {
         Task {
             await model.renameTodo(id: item.id, title: trimmed)
         }
+    }
+
+    private var isInOtherSection: Bool {
+        guard let sectionID = item.sectionID else { return true }
+        return !model.currentSections.contains(where: { $0.id == sectionID })
     }
 }
 

@@ -8,6 +8,7 @@ final class LocalMetadataTests: XCTestCase {
 
         XCTAssertEqual(metadata.version, 1)
         XCTAssertEqual(metadata.groups, [.inbox])
+        XCTAssertEqual(metadata.sections, [])
         XCTAssertEqual(metadata.items, [:])
         XCTAssertEqual(metadata.archivedReminderIDs, [])
         XCTAssertEqual(metadata.deletedItems, [])
@@ -122,6 +123,7 @@ final class LocalMetadataTests: XCTestCase {
 
         XCTAssertEqual(loaded.version, 1)
         XCTAssertEqual(loaded.groups, [.inbox, TodoGroup(id: "work", name: "Work")])
+        XCTAssertEqual(loaded.sections, [])
         XCTAssertEqual(loaded.items["legacy-1"], TodoItemMetadata(groupID: "work", sortOrder: 4))
         XCTAssertNil(loaded.items["legacy-1"]?.externalID)
         XCTAssertEqual(loaded.archivedReminderIDs, [])
@@ -185,6 +187,31 @@ final class LocalMetadataTests: XCTestCase {
         metadata.repair()
 
         XCTAssertEqual(metadata.groups.first?.name, "收件箱")
+    }
+
+    func testRepairDropsInvalidAndDuplicateSections() {
+        var metadata = LocalMetadata(
+            version: 1,
+            groups: [.inbox],
+            sections: [
+                TodoSection(id: "section-1", scopeID: "group:inbox", name: "第一分区", sortOrder: 0),
+                TodoSection(id: "section-1", scopeID: "group:inbox", name: "重复分区", sortOrder: 1),
+                TodoSection(id: "", scopeID: "group:inbox", name: "无 ID", sortOrder: 2),
+                TodoSection(id: "section-2", scopeID: "", name: "无范围", sortOrder: 3),
+                TodoSection(id: "section-3", scopeID: "group:inbox", name: " ", sortOrder: 4)
+            ],
+            items: [:],
+            archivedReminderIDs: [],
+            deletedItems: [],
+            preferences: .defaults
+        )
+
+        metadata.repair()
+
+        XCTAssertEqual(
+            metadata.sections,
+            [TodoSection(id: "section-1", scopeID: "group:inbox", name: "第一分区", sortOrder: 0)]
+        )
     }
 
     func testCorruptMetadataFallsBackToEmptyMetadata() throws {
@@ -479,6 +506,57 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
+    func testSectionsPersistAndMoveItemsLocally() throws {
+        let (directory, store, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.addSection(named: "新分区")
+        let section = try XCTUnwrap(model.currentSections.first)
+
+        model.merge([
+            reminderSnapshot(id: "task-1", title: "Task 1"),
+            reminderSnapshot(id: "task-2", title: "Task 2")
+        ])
+        model.moveTodo(id: "task-1", toSection: section.id)
+
+        XCTAssertEqual(try XCTUnwrap(model.items.first { $0.id == "task-1" }).sectionID, section.id)
+        XCTAssertNil(try XCTUnwrap(model.items.first { $0.id == "task-2" }).sectionID)
+
+        let persisted = store.load()
+        XCTAssertEqual(persisted.sections, [section])
+        XCTAssertEqual(persisted.items["task-1"]?.sectionID, section.id)
+
+        model.deleteSection(id: section.id)
+
+        XCTAssertEqual(model.currentSections, [])
+        XCTAssertNil(try XCTUnwrap(model.items.first { $0.id == "task-1" }).sectionID)
+        XCTAssertNil(store.load().items["task-1"]?.sectionID)
+    }
+
+    @MainActor
+    func testAddTodoInSectionPersistsSectionID() async throws {
+        let reminderStore = TestReminderStore()
+        let (directory, store, model) = try makeModel(metadata: .empty, reminderStore: reminderStore)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.addSection(named: "新分区")
+        let section = try XCTUnwrap(model.currentSections.first)
+
+        let didCreate = await model.addTodo(title: "分区里的待办", sectionID: section.id)
+
+        XCTAssertTrue(didCreate)
+        XCTAssertEqual(reminderStore.reminders.map(\.title), ["分区里的待办"])
+        let createdID = try XCTUnwrap(reminderStore.reminders.first?.id)
+        XCTAssertEqual(store.load().items[createdID]?.sectionID, section.id)
+        XCTAssertEqual(model.items.first?.sectionID, section.id)
+    }
+
+    @MainActor
     func testShowCompletedFiltersGroupAndAllScopesButCompletedScopeIgnoresFilter() throws {
         let (directory, store, model) = try makeModel(metadata: .empty)
         defer {
@@ -602,7 +680,8 @@ final class LocalMetadataTests: XCTestCase {
 
     @MainActor
     private func makeModel(
-        metadata: LocalMetadata
+        metadata: LocalMetadata,
+        reminderStore: any ReminderStoring = ReminderStore()
     ) throws -> (directory: URL, store: LocalMetadataStore, model: TodoViewModel) {
         let (directory, fileURL) = temporaryMetadataFileURL()
         let store = LocalMetadataStore(fileURL: fileURL)
@@ -612,7 +691,7 @@ final class LocalMetadataTests: XCTestCase {
             directory,
             store,
             TodoViewModel(
-                reminderStore: ReminderStore(),
+                reminderStore: reminderStore,
                 metadataStore: store
             )
         )
@@ -643,5 +722,77 @@ final class LocalMetadataTests: XCTestCase {
             reminderListIdentifier: reminderListIdentifier,
             reminderListTitle: reminderListTitle
         )
+    }
+
+    @MainActor
+    private final class TestReminderStore: ReminderStoring {
+        var accessState: ReminderAccessState = .granted
+        var reminders: [ReminderSnapshot] = []
+        private var calendarIdentifier: String?
+
+        func requestAccess() async -> ReminderAccessState {
+            accessState
+        }
+
+        func currentAuthorizationState() -> ReminderAccessState {
+            accessState
+        }
+
+        func setCalendarIdentifier(_ identifier: String?) {
+            calendarIdentifier = identifier
+        }
+
+        func resolvedReminderList() throws -> ReminderListOption {
+            ReminderListOption(identifier: calendarIdentifier, title: "AntaTODO", isDefault: true)
+        }
+
+        func availableReminderLists() throws -> [ReminderListOption] {
+            [try resolvedReminderList()]
+        }
+
+        func fetchReminders() async throws -> [ReminderSnapshot] {
+            reminders
+        }
+
+        func createReminder(
+            title: String,
+            isCompleted: Bool,
+            notes: String?,
+            priority: Int,
+            dueDate: Date?,
+            calendarIdentifier: String?
+        ) throws -> ReminderSnapshot {
+            let snapshot = ReminderSnapshot(
+                id: "created-\(reminders.count + 1)",
+                externalID: "external-\(reminders.count + 1)",
+                title: title,
+                notes: notes,
+                isCompleted: isCompleted,
+                priority: priority,
+                dueDate: dueDate,
+                creationDate: nil,
+                lastModifiedDate: nil,
+                reminderListIdentifier: calendarIdentifier,
+                reminderListTitle: "AntaTODO"
+            )
+            reminders.append(snapshot)
+            return snapshot
+        }
+
+        func updateTitle(id: String, title: String) throws {}
+
+        func updateCompletion(id: String, isCompleted: Bool) throws {}
+
+        func updateNotes(id: String, notes: String?) throws {}
+
+        func updatePriority(id: String, priority: Int) throws {}
+
+        func updateDueDate(id: String, dueDate: Date?) throws {}
+
+        func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws {}
+
+        func deleteReminder(id: String) throws {
+            reminders.removeAll { $0.id == id }
+        }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(TodoViewModel.self) private var model
     @State private var isConfirmingEmptyRecentlyDeleted = false
+    @State private var isAddingSection = false
     @State private var searchText = ""
 
     var body: some View {
@@ -31,6 +32,17 @@ struct ContentView: View {
                         Label("分享", systemImage: "square.and.arrow.up")
                     }
                     .help("分享当前清单")
+
+                    Button {
+                        isAddingSection = true
+                    } label: {
+                        Label("新建分区", systemImage: "text.badge.plus")
+                    }
+                    .help("新建分区")
+                    .disabled(!model.canAddSectionInCurrentScope)
+                    .popover(isPresented: $isAddingSection) {
+                        AddSectionPopover(isPresented: $isAddingSection)
+                    }
 
                     Button {
                         Task { await model.addTodoOrFocusComposer() }
@@ -123,5 +135,45 @@ struct ContentView: View {
                 }
             )
         }
+    }
+}
+
+private struct AddSectionPopover: View {
+    @Environment(TodoViewModel.self) private var model
+    @Binding var isPresented: Bool
+    @State private var name = "新分区"
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Form {
+            TextField("名称", text: $name)
+                .focused($focused)
+                .onSubmit(addSection)
+
+            HStack {
+                Spacer()
+
+                Button("取消") {
+                    isPresented = false
+                }
+
+                Button("添加") {
+                    addSection()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(14)
+        .frame(width: 260)
+        .onAppear {
+            name = "新分区"
+            focused = true
+        }
+    }
+
+    private func addSection() {
+        model.addSection(named: name)
+        isPresented = false
     }
 }
