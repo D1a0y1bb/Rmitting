@@ -51,9 +51,6 @@ struct DetailView: View {
         }
         .listStyle(.inset)
         .navigationTitle(model.currentTitle)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            DetailStatusBar()
-        }
     }
 
     private var filteredItems: [TodoItem] {
@@ -101,124 +98,6 @@ private struct DetailSectionHeader: View {
         HStack {
             Text("\(model.currentCompletedCount) 项完成")
         }
-    }
-}
-
-private struct DetailStatusBar: View {
-    @Environment(TodoViewModel.self) private var model
-    @State private var isConfirmingEmptyRecentlyDeleted = false
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            fullStatusBar
-            compactStatusBar
-        }
-        .font(.caption)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(.bar)
-        .confirmationDialog(
-            "清空最近删除？",
-            isPresented: $isConfirmingEmptyRecentlyDeleted,
-            titleVisibility: .visible
-        ) {
-            Button("清空最近删除", role: .destructive) {
-                model.emptyRecentlyDeleted()
-            }
-
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("这些项目会从最近删除中移除，之后不能在 AntaTODO 中恢复。")
-        }
-    }
-
-    private var fullStatusBar: some View {
-        HStack(spacing: 12) {
-            statusText
-
-            Spacer()
-
-            if case .deleted = model.selectedScope {
-                emptyRecentlyDeletedButton
-            } else {
-                showCompletedToggle
-                archiveCompletedButton
-
-                if model.canRestoreArchivedInCurrentScope {
-                    restoreAllArchivedButton
-                }
-            }
-        }
-    }
-
-    private var compactStatusBar: some View {
-        HStack(spacing: 10) {
-            statusText
-
-            Spacer()
-
-            Menu {
-                if case .deleted = model.selectedScope {
-                    Button("清空最近删除") {
-                        isConfirmingEmptyRecentlyDeleted = true
-                    }
-                    .disabled(model.deletedItems.isEmpty)
-                } else {
-                    Button(model.showCompleted ? "隐藏已完成" : "显示已完成") {
-                        model.setShowCompleted(!model.showCompleted)
-                    }
-
-                    Button("归档完成项") {
-                        model.archiveCompletedInSelectedGroup()
-                    }
-                    .disabled(!model.canArchiveCompletedInCurrentScope)
-
-                    if model.canRestoreArchivedInCurrentScope {
-                        Button("恢复全部") {
-                            model.restoreAllArchived()
-                        }
-                    }
-                }
-            } label: {
-                Label("更多", systemImage: "ellipsis.circle")
-            }
-        }
-    }
-
-    private var statusText: some View {
-        Text(model.statusText)
-            .foregroundStyle(model.errorMessage == nil ? Color.secondary : Color.red)
-            .lineLimit(1)
-    }
-
-    private var showCompletedToggle: some View {
-        Toggle(
-            "显示已完成",
-            isOn: Binding(
-                get: { model.showCompleted },
-                set: { model.setShowCompleted($0) }
-            )
-        )
-    }
-
-    private var archiveCompletedButton: some View {
-        Button("归档完成项") {
-            model.archiveCompletedInSelectedGroup()
-        }
-        .disabled(!model.canArchiveCompletedInCurrentScope)
-    }
-
-    private var restoreAllArchivedButton: some View {
-        Button("恢复全部") {
-            model.restoreAllArchived()
-        }
-    }
-
-    private var emptyRecentlyDeletedButton: some View {
-        Button("清空最近删除") {
-            isConfirmingEmptyRecentlyDeleted = true
-        }
-        .disabled(model.deletedItems.isEmpty)
     }
 }
 

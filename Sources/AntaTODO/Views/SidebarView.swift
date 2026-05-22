@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SidebarView: View {
     @Environment(TodoViewModel.self) private var model
-    @Binding var isAddingGroup: Bool
+    @State private var isAddingGroup = false
     @State private var renamingGroup: TodoGroup?
     @State private var groupPendingDeletion: TodoGroup?
 
@@ -58,19 +58,24 @@ struct SidebarView: View {
                         .disabled(group.id == TodoGroup.inbox.id)
                     }
                 }
-
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("AntaTODO")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     isAddingGroup = true
                 } label: {
-                    Label("新建清单", systemImage: "plus.circle")
+                    Label("新建清单", systemImage: "list.bullet.badge.plus")
                 }
+                .help("新建清单")
+                .disabled(!model.accessState.allowsReadWrite)
                 .popover(isPresented: $isAddingGroup) {
                     AddGroupPopover(isPresented: $isAddingGroup)
                 }
             }
         }
-        .listStyle(.sidebar)
-        .navigationTitle("AntaTODO")
         .sheet(item: $renamingGroup) { group in
             RenameGroupSheet(group: group) {
                 renamingGroup = nil
@@ -132,7 +137,7 @@ private struct LabelCountRow: View {
     }
 }
 
-private struct AddGroupPopover: View {
+struct AddGroupPopover: View {
     @Environment(TodoViewModel.self) private var model
     @Binding var isPresented: Bool
     @FocusState private var focused: Bool

@@ -166,18 +166,6 @@ final class TodoViewModel {
         return false
     }
 
-    var statusText: String {
-        if isLoading {
-            return "同步中"
-        }
-
-        if let errorMessage {
-            return errorMessage
-        }
-
-        return accessState.title
-    }
-
     var selectedReminderListTitle: String {
         reminderLists.first(where: { $0.isDefault })?.title ?? "AntaTODO"
     }
