@@ -67,7 +67,7 @@ struct SidebarView: View {
                 Button {
                     isAddingGroup = true
                 } label: {
-                    Label("新建清单", systemImage: "list.bullet.badge.plus")
+                    Label("新建清单", systemImage: "note.text.badge.plus")
                 }
                 .help("新建清单")
                 .disabled(!model.accessState.allowsReadWrite)
