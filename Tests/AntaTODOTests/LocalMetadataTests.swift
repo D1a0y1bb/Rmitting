@@ -268,7 +268,7 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
-    func testMergeCreatesMetadataForNewSnapshotsAndPrunesMissingItemsOnPersist() throws {
+    func testMergeCreatesInboxMetadataForImportedSnapshotsAndPrunesMissingItemsOnPersist() throws {
         let workGroup = TodoGroup(id: "work", name: "Work")
         let (directory, store, model) = try makeModel(
             metadata: LocalMetadata(
@@ -316,7 +316,7 @@ final class LocalMetadataTests: XCTestCase {
         XCTAssertEqual(Set(model.items.map(\.id)), ["existing-id", "new-id"])
 
         let newItem = try XCTUnwrap(model.items.first { $0.id == "new-id" })
-        XCTAssertEqual(newItem.groupID, workGroup.id)
+        XCTAssertEqual(newItem.groupID, TodoGroup.inbox.id)
         XCTAssertFalse(newItem.isArchived)
 
         model.setShowCompleted(true)
@@ -324,8 +324,41 @@ final class LocalMetadataTests: XCTestCase {
 
         XCTAssertNil(persisted.items["stale-id"])
         XCTAssertNotNil(persisted.items["existing-id"])
-        XCTAssertEqual(persisted.items["new-id"]?.groupID, workGroup.id)
+        XCTAssertEqual(persisted.items["new-id"]?.groupID, TodoGroup.inbox.id)
         XCTAssertFalse(persisted.archivedReminderIDs.contains("stale-id"))
+    }
+
+    @MainActor
+    func testReminderListScopeFiltersSystemReminderLists() throws {
+        let (directory, _, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.reminderLists = [
+            ReminderListOption(identifier: "work-list", title: "工作", isDefault: false),
+            ReminderListOption(identifier: "home-list", title: "个人", isDefault: false)
+        ]
+        model.merge([
+            reminderSnapshot(
+                id: "work-task",
+                title: "Work",
+                reminderListIdentifier: "work-list",
+                reminderListTitle: "工作"
+            ),
+            reminderSnapshot(
+                id: "home-task",
+                title: "Home",
+                reminderListIdentifier: "home-list",
+                reminderListTitle: "个人"
+            )
+        ])
+
+        model.setSelectedScope(.reminderList("work-list"))
+
+        XCTAssertEqual(model.currentTitle, "工作")
+        XCTAssertEqual(model.visibleItems.map(\.id), ["work-task"])
+        XCTAssertEqual(model.totalCount(inReminderList: "work-list"), 1)
     }
 
     @MainActor
@@ -558,7 +591,9 @@ final class LocalMetadataTests: XCTestCase {
         priority: Int = 0,
         dueDate: Date? = nil,
         creationDate: Date? = nil,
-        lastModifiedDate: Date? = nil
+        lastModifiedDate: Date? = nil,
+        reminderListIdentifier: String? = nil,
+        reminderListTitle: String? = nil
     ) -> ReminderSnapshot {
         ReminderSnapshot(
             id: id,
@@ -569,7 +604,9 @@ final class LocalMetadataTests: XCTestCase {
             priority: priority,
             dueDate: dueDate,
             creationDate: creationDate,
-            lastModifiedDate: lastModifiedDate
+            lastModifiedDate: lastModifiedDate,
+            reminderListIdentifier: reminderListIdentifier,
+            reminderListTitle: reminderListTitle
         )
     }
 }

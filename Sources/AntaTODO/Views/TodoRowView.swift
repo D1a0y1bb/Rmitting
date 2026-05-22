@@ -233,6 +233,11 @@ private struct TodoMetadataLine: View {
             parts.append("有备注")
         }
 
+        if let reminderListTitle = item.reminderListTitle,
+           !reminderListTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append(reminderListTitle)
+        }
+
         return parts.joined(separator: " · ")
     }
 

@@ -10,7 +10,7 @@ struct AntaTODOApp: App {
     )
 
     var body: some Scene {
-        WindowGroup("AntaTODO") {
+        WindowGroup("AntaTODO", id: "main") {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 720, idealWidth: 980, minHeight: 520, idealHeight: 640)
@@ -18,6 +18,7 @@ struct AntaTODOApp: App {
                     await model.start()
                 }
         }
+        .defaultLaunchBehavior(.presented)
         .defaultSize(width: 980, height: 640)
         .commands {
             CommandGroup(replacing: .newItem) {

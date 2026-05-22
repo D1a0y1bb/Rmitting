@@ -42,13 +42,14 @@ struct SettingsView: View {
                 LabeledContent("权限状态", value: model.accessState.title)
 
                 if model.accessState.allowsReadWrite {
-                    LabeledContent("同步列表", value: model.selectedReminderListTitle)
+                    LabeledContent("读取范围", value: model.reminderListsSummary)
+                    LabeledContent("新建写入", value: model.selectedReminderListTitle)
 
-                    Text("只使用或创建系统提醒事项里的 AntaTODO 列表；应用内清单只保存在本机。")
+                    Text("读取所有 Apple 提醒事项列表；AntaTODO 内部分组、排序和归档状态只保存在本机。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    Button("刷新同步列表") {
+                    Button("刷新列表") {
                         model.loadReminderLists()
                     }
                 }

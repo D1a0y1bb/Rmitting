@@ -6,6 +6,7 @@ AntaTODO 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 
 - 新增、完成、编辑、删除待办
 - 待办备注、优先级、截止时间同步到 Apple Reminders
+- 读取所有可写的 Apple Reminders 列表
 - 拖拽排序
 - 本机清单分组
 - 最近删除、恢复、永久删除
@@ -19,7 +20,7 @@ AntaTODO 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 
 - macOS 26.0 或更高
 - Xcode/Swift 工具链支持 Swift 6.2 和 `.macOS(.v26)`
-- 首次启动需要授予 Reminders 完整访问权限
+- 同步 Apple Reminders 需要授予完整访问权限
 
 ## 构建和启动
 
@@ -53,9 +54,9 @@ SWIFT_BUILD_SCRATCH=/tmp/AntaTODO-build ./script/build_and_run.sh --verify
 
 ## 权限
 
-AntaTODO 需要 Reminders 完整访问权限，用于读写待办、备注、优先级和截止时间。
+AntaTODO 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级和截止时间。
 
-如果拒绝了权限，可以在应用里的授权页或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 AntaTODO 的提醒事项权限。
+授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 AntaTODO 的提醒事项权限。
 
 ## 数据边界
 
@@ -76,7 +77,7 @@ Apple Reminders 保存：
 - 最近删除
 - 窗口大小位置
 - 置顶状态
-- AntaTODO 系统 Reminders 列表标识
+- AntaTODO 默认写入列表标识
 
 AntaTODO 不把应用内分组写进 Reminders 备注，避免污染系统提醒事项内容。
 
@@ -88,7 +89,7 @@ AntaTODO 不把应用内分组写进 Reminders 备注，避免污染系统提醒
 
 ## 已知限制
 
-- 系统 Reminders 里只使用或创建一个 `AntaTODO` 列表；应用内清单是本机分组，不会变成多个系统 Reminders 列表。
+- 会读取所有可写的系统 Reminders 列表；在 AntaTODO 的本机清单里新建项目时，默认写入系统 Reminders 的 `AntaTODO` 列表。
 - 搜索是当前视图内搜索，不是全库全字段搜索。
 - 最近删除只保证覆盖 AntaTODO 内删除的项目；其他设备或系统 Reminders 里删除的项目会从同步结果中移除。
 - 目前没有菜单栏常驻模式，也不跨所有 Space 显示。

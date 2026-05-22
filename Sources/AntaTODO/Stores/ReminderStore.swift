@@ -75,10 +75,36 @@ final class ReminderStore {
         )
     }
 
+    func availableReminderLists() throws -> [ReminderListOption] {
+        eventStore.refreshSourcesIfNecessary()
+        let defaultCalendar = try ensureReminderCalendar()
+        let calendars = writableReminderCalendars()
+
+        return calendars
+            .map { calendar in
+                ReminderListOption(
+                    identifier: calendar.calendarIdentifier,
+                    title: calendar.title,
+                    isDefault: calendar.calendarIdentifier == defaultCalendar.calendarIdentifier
+                )
+            }
+            .sorted { lhs, rhs in
+                if lhs.isDefault != rhs.isDefault {
+                    return lhs.isDefault
+                }
+
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+    }
+
     func fetchReminders() async throws -> [ReminderSnapshot] {
         eventStore.refreshSourcesIfNecessary()
-        let calendar = try ensureReminderCalendar()
-        let predicate = eventStore.predicateForReminders(in: [calendar])
+        let calendars = writableReminderCalendars()
+        guard !calendars.isEmpty else {
+            throw ReminderStoreError.noReminderSource
+        }
+
+        let predicate = eventStore.predicateForReminders(in: calendars)
 
         return try await withCheckedThrowingContinuation { continuation in
             _ = eventStore.fetchReminders(matching: predicate) { reminders in
@@ -98,9 +124,10 @@ final class ReminderStore {
         isCompleted: Bool = false,
         notes: String? = nil,
         priority: Int = 0,
-        dueDate: Date? = nil
+        dueDate: Date? = nil,
+        calendarIdentifier: String? = nil
     ) throws -> ReminderSnapshot {
-        let calendar = try ensureReminderCalendar()
+        let calendar = try destinationCalendar(withIdentifier: calendarIdentifier)
         let reminder = EKReminder(eventStore: eventStore)
         reminder.title = title
         reminder.isCompleted = isCompleted
@@ -113,19 +140,19 @@ final class ReminderStore {
     }
 
     func updateTitle(id: String, title: String) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.title = title
         try eventStore.save(reminder, commit: true)
     }
 
     func updateCompletion(id: String, isCompleted: Bool) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.isCompleted = isCompleted
         try eventStore.save(reminder, commit: true)
     }
 
     func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.notes = normalizedNotes(notes)
         reminder.priority = try Self.eventKitPriority(from: priority)
         reminder.dueDateComponents = Self.dueDateComponents(from: dueDate)
@@ -133,25 +160,25 @@ final class ReminderStore {
     }
 
     func updateNotes(id: String, notes: String?) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.notes = normalizedNotes(notes)
         try eventStore.save(reminder, commit: true)
     }
 
     func updatePriority(id: String, priority: Int) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.priority = try Self.eventKitPriority(from: priority)
         try eventStore.save(reminder, commit: true)
     }
 
     func updateDueDate(id: String, dueDate: Date?) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.dueDateComponents = Self.dueDateComponents(from: dueDate)
         try eventStore.save(reminder, commit: true)
     }
 
     func deleteReminder(id: String) throws {
-        let reminder = try reminderInCurrentCalendar(with: id)
+        let reminder = try reminderInAccessibleCalendar(with: id)
         try eventStore.remove(reminder, commit: true)
     }
 
@@ -230,6 +257,27 @@ final class ReminderStore {
         }
     }
 
+    private func writableReminderCalendars() -> [EKCalendar] {
+        eventStore
+            .calendars(for: .reminder)
+            .filter(isWritableReminderCalendar)
+            .sorted { lhs, rhs in
+                lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private func destinationCalendar(withIdentifier identifier: String?) throws -> EKCalendar {
+        guard let identifier = Self.normalizedCalendarIdentifier(identifier) else {
+            return try ensureReminderCalendar()
+        }
+
+        guard let calendar = reminderCalendar(withIdentifier: identifier) else {
+            throw ReminderStoreError.reminderListNotFound
+        }
+
+        return calendar
+    }
+
     private func isWritableReminderCalendar(_ calendar: EKCalendar) -> Bool {
         guard calendar.allowsContentModifications else { return false }
 
@@ -263,11 +311,13 @@ final class ReminderStore {
         return reminder
     }
 
-    private func reminderInCurrentCalendar(with id: String) throws -> EKReminder {
-        let calendar = try ensureReminderCalendar()
+    private func reminderInAccessibleCalendar(with id: String) throws -> EKReminder {
         let reminder = try reminder(with: id)
 
-        guard reminder.calendar.calendarIdentifier == calendar.calendarIdentifier else {
+        guard isWritableReminderCalendar(reminder.calendar),
+              eventStore.calendars(for: .reminder).contains(where: {
+                  $0.calendarIdentifier == reminder.calendar.calendarIdentifier
+              }) else {
             throw ReminderStoreError.reminderNotInCurrentList
         }
 
@@ -326,7 +376,9 @@ final class ReminderStore {
             priority: Int(reminder.priority),
             dueDate: date(from: reminder.dueDateComponents),
             creationDate: reminder.creationDate,
-            lastModifiedDate: reminder.lastModifiedDate
+            lastModifiedDate: reminder.lastModifiedDate,
+            reminderListIdentifier: reminder.calendar.calendarIdentifier,
+            reminderListTitle: reminder.calendar.title
         )
     }
 }
@@ -348,7 +400,7 @@ enum ReminderStoreError: LocalizedError {
         case .reminderNotFound:
             "提醒事项不存在，可能已在系统提醒事项里删除"
         case .reminderNotInCurrentList:
-            "这个提醒事项不在当前同步列表里，请刷新后再操作"
+            "这个提醒事项不在可访问的系统列表里，请刷新后再操作"
         case .remindersFetchFailed:
             "系统提醒事项返回了空结果，请稍后刷新"
         case .invalidPriority:

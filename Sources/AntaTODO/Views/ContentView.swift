@@ -6,19 +6,20 @@ struct ContentView: View {
     @State private var searchText = ""
 
     var body: some View {
-        Group {
-            if model.accessState.allowsReadWrite {
-                NavigationSplitView {
-                    SidebarView(isAddingGroup: $isAddingGroup)
-                        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
-                } detail: {
+        NavigationSplitView {
+            SidebarView(isAddingGroup: $isAddingGroup)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
+                .disabled(!model.accessState.allowsReadWrite)
+        } detail: {
+            Group {
+                if model.accessState.allowsReadWrite {
                     DetailView(searchText: $searchText)
+                } else {
+                    AccessStateView()
                 }
-                .searchable(text: $searchText, placement: .toolbar, prompt: "搜索")
-            } else {
-                AccessStateView()
             }
         }
+        .searchable(text: $searchText, placement: .toolbar, prompt: "搜索")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {

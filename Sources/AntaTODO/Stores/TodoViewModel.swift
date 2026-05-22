@@ -87,6 +87,18 @@ final class TodoViewModel {
         items.filter { !$0.isArchived && $0.groupID == groupID }.count
     }
 
+    func activeCount(inReminderList identifier: String) -> Int {
+        items.filter {
+            !$0.isCompleted && !$0.isArchived && $0.reminderListIdentifier == identifier
+        }.count
+    }
+
+    func totalCount(inReminderList identifier: String) -> Int {
+        items.filter {
+            !$0.isArchived && $0.reminderListIdentifier == identifier
+        }.count
+    }
+
     var selectedGroupName: String {
         groups.first(where: { $0.id == selectedGroupID })?.name ?? TodoGroup.inbox.name
     }
@@ -103,6 +115,8 @@ final class TodoViewModel {
             "最近删除"
         case .group:
             selectedGroupName
+        case let .reminderList(id):
+            reminderLists.first(where: { $0.identifier == id })?.title ?? "提醒事项"
         }
     }
 
@@ -118,11 +132,13 @@ final class TodoViewModel {
             deletedItems.filter { $0.wasCompleted }.count
         case let .group(id):
             items.filter { $0.isCompleted && !$0.isArchived && $0.groupID == id }.count
+        case let .reminderList(id):
+            items.filter { $0.isCompleted && !$0.isArchived && $0.reminderListIdentifier == id }.count
         }
     }
 
     var canAddTodoInCurrentScope: Bool {
-        selectedScope.isGroup
+        selectedScope.acceptsNewTodos
     }
 
     var canArchiveCompletedInCurrentScope: Bool {
@@ -136,6 +152,8 @@ final class TodoViewModel {
                 false
             case let .group(id):
                 item.groupID == id && item.isCompleted && !item.isArchived
+            case let .reminderList(id):
+                item.reminderListIdentifier == id && item.isCompleted && !item.isArchived
             }
         }
     }
@@ -161,7 +179,11 @@ final class TodoViewModel {
     }
 
     var selectedReminderListTitle: String {
-        reminderLists.first?.title ?? "AntaTODO"
+        reminderLists.first(where: { $0.isDefault })?.title ?? "AntaTODO"
+    }
+
+    var reminderListsSummary: String {
+        "\(reminderLists.compactMap(\.identifier).count) 个系统列表"
     }
 
     func start() async {
@@ -224,12 +246,17 @@ final class TodoViewModel {
         errorMessage = nil
 
         do {
-            let snapshot = try reminderStore.createReminder(title: title)
+            let reminderListIdentifier = destinationReminderListIdentifierForNewTodo()
+            let metadataGroupID = groupIDForNewTodoMetadata()
+            let snapshot = try reminderStore.createReminder(
+                title: title,
+                calendarIdentifier: reminderListIdentifier
+            )
             newTitle = ""
 
             itemMetadata[snapshot.id] = TodoItemMetadata(
-                groupID: selectedGroupID,
-                sortOrder: nextSortOrder(in: selectedGroupID),
+                groupID: metadataGroupID,
+                sortOrder: nextSortOrder(in: metadataGroupID),
                 externalID: snapshot.externalID
             )
             archivedReminderIDs.remove(snapshot.id)
@@ -586,11 +613,29 @@ final class TodoViewModel {
         }
 
         do {
-            let list = try resolvedManagedReminderList()
-            reminderLists = [list]
-            if reminderListIdentifier != list.identifier {
-                reminderListIdentifier = list.identifier
-                reminderStore.setCalendarIdentifier(list.identifier)
+            let defaultList = try resolvedManagedReminderList()
+            var lists = try reminderStore.availableReminderLists()
+            if !lists.contains(where: { $0.identifier == defaultList.identifier }) {
+                lists.append(defaultList)
+            }
+            reminderLists = lists.map { list in
+                ReminderListOption(
+                    identifier: list.identifier,
+                    title: list.title,
+                    isDefault: list.identifier == defaultList.identifier
+                )
+            }
+            .sorted { lhs, rhs in
+                if lhs.isDefault != rhs.isDefault {
+                    return lhs.isDefault
+                }
+
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+
+            if reminderListIdentifier != defaultList.identifier {
+                reminderListIdentifier = defaultList.identifier
+                reminderStore.setCalendarIdentifier(defaultList.identifier)
                 persistMetadata()
             }
         } catch {
@@ -609,6 +654,8 @@ final class TodoViewModel {
                 nil
             case let .group(id):
                 item.groupID == id && item.isCompleted && !item.isArchived ? item.id : nil
+            case let .reminderList(id):
+                item.reminderListIdentifier == id && item.isCompleted && !item.isArchived ? item.id : nil
             }
         }
 
@@ -681,6 +728,10 @@ final class TodoViewModel {
                     item.groupID == id &&
                         !item.isArchived &&
                         (showCompleted || !item.isCompleted)
+                case let .reminderList(id):
+                    item.reminderListIdentifier == id &&
+                        !item.isArchived &&
+                        (showCompleted || !item.isCompleted)
                 }
             }
             .sorted(by: itemSort)
@@ -714,8 +765,8 @@ final class TodoViewModel {
                 migratedOldIDs.insert(existingMetadata.id)
             } else {
                 itemMetadata[snapshot.id] = TodoItemMetadata(
-                    groupID: selectedGroupID,
-                    sortOrder: nextSortOrder(in: selectedGroupID),
+                    groupID: TodoGroup.inbox.id,
+                    sortOrder: nextSortOrder(in: TodoGroup.inbox.id),
                     externalID: snapshot.externalID
                 )
             }
@@ -762,7 +813,9 @@ final class TodoViewModel {
                 sortOrder: metadata.sortOrder,
                 isArchived: archivedReminderIDs.contains(snapshot.id),
                 creationDate: snapshot.creationDate,
-                lastModifiedDate: snapshot.lastModifiedDate
+                lastModifiedDate: snapshot.lastModifiedDate,
+                reminderListIdentifier: snapshot.reminderListIdentifier,
+                reminderListTitle: snapshot.reminderListTitle
             )
         }
         .sorted(by: itemSort)
@@ -829,6 +882,23 @@ final class TodoViewModel {
     private func normalizedNotes(_ notes: String?) -> String? {
         let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == true ? nil : trimmed
+    }
+
+    private func destinationReminderListIdentifierForNewTodo() -> String? {
+        if case let .reminderList(id) = selectedScope {
+            return id
+        }
+
+        return reminderListIdentifier
+    }
+
+    private func groupIDForNewTodoMetadata() -> String {
+        if case let .group(id) = selectedScope,
+           groups.contains(where: { $0.id == id }) {
+            return id
+        }
+
+        return TodoGroup.inbox.id
     }
 
     private func resolvedManagedReminderList() throws -> ReminderListOption {

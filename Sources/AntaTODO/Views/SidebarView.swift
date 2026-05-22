@@ -19,6 +19,21 @@ struct SidebarView: View {
                     .tag(SidebarScope.deleted)
             }
 
+            if model.accessState.allowsReadWrite {
+                Section("Apple 提醒事项") {
+                    ForEach(model.reminderLists.filter { $0.identifier != nil }) { list in
+                        if let identifier = list.identifier {
+                            LabelCountRow(
+                                title: list.title,
+                                systemImage: list.isDefault ? "list.bullet.clipboard" : "list.bullet",
+                                count: model.totalCount(inReminderList: identifier)
+                            )
+                            .tag(SidebarScope.reminderList(identifier))
+                        }
+                    }
+                }
+            }
+
             Section("我的清单") {
                 ForEach(model.groups) { group in
                     LabelCountRow(

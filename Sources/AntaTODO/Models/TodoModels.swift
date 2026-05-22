@@ -20,6 +20,8 @@ struct TodoItem: Identifiable, Equatable, Hashable {
     var isArchived: Bool
     var creationDate: Date?
     var lastModifiedDate: Date?
+    var reminderListIdentifier: String? = nil
+    var reminderListTitle: String? = nil
 }
 
 enum SidebarScope: Hashable {
@@ -28,6 +30,7 @@ enum SidebarScope: Hashable {
     case archived
     case deleted
     case group(String)
+    case reminderList(String)
 
     var isGroup: Bool {
         if case .group = self {
@@ -35,6 +38,15 @@ enum SidebarScope: Hashable {
         }
 
         return false
+    }
+
+    var acceptsNewTodos: Bool {
+        switch self {
+        case .group, .reminderList:
+            true
+        case .all, .completed, .archived, .deleted:
+            false
+        }
     }
 }
 
@@ -48,6 +60,8 @@ struct ReminderSnapshot: Equatable, Sendable {
     var dueDate: Date?
     var creationDate: Date?
     var lastModifiedDate: Date?
+    var reminderListIdentifier: String? = nil
+    var reminderListTitle: String? = nil
 }
 
 struct ReminderListOption: Identifiable, Equatable, Hashable, Sendable {
@@ -264,7 +278,7 @@ enum ReminderAccessState: Equatable, Sendable {
     var title: String {
         switch self {
         case .unknown:
-            "等待授权"
+            "需要提醒事项权限"
         case .requesting:
             "正在请求权限"
         case .granted:

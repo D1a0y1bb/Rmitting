@@ -5,20 +5,33 @@ struct AccessStateView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(model.accessState.title, systemImage: "checklist.checked")
+            Label(accessTitle, systemImage: "checklist.checked")
         } description: {
             Text(accessDetail)
         } actions: {
-            Button("授权提醒事项") {
-                Task { await model.requestAccessAndRefresh() }
+            if shouldOfferRequestButton {
+                Button(requestButtonTitle) {
+                    Task { await model.requestAccessAndRefresh() }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.accessState == .requesting)
             }
-            .disabled(model.accessState == .requesting)
 
             if shouldOfferSystemSettings {
                 Button("打开系统设置") {
                     SystemSettings.openRemindersPrivacy()
                 }
             }
+        }
+        .frame(maxWidth: 520)
+    }
+
+    private var accessTitle: String {
+        switch model.accessState {
+        case .unknown:
+            "允许访问 Apple 提醒事项"
+        default:
+            model.accessState.title
         }
     }
 
@@ -27,7 +40,35 @@ struct AccessStateView: View {
             return message
         }
 
-        return "用于同步待办、备注、优先级和截止时间"
+        switch model.accessState {
+        case .unknown:
+            return "授权后会读取所有现有提醒事项列表。AntaTODO 新建的项目默认写入 AntaTODO 列表。"
+        case .requesting:
+            return "请在系统弹窗中允许完整访问。"
+        case .denied:
+            return "macOS 已拒绝访问，需要在系统设置里重新允许。"
+        case .restricted:
+            return "当前系统策略限制了提醒事项访问。"
+        case .writeOnly:
+            return "当前只有写入权限，读取已有提醒事项需要完整访问。"
+        case .granted:
+            return "已允许访问。"
+        case .failed:
+            return "提醒事项同步失败。"
+        }
+    }
+
+    private var shouldOfferRequestButton: Bool {
+        switch model.accessState {
+        case .unknown, .requesting, .writeOnly, .failed:
+            true
+        case .granted, .denied, .restricted:
+            false
+        }
+    }
+
+    private var requestButtonTitle: String {
+        model.accessState == .requesting ? "正在请求" : "允许访问"
     }
 
     private var shouldOfferSystemSettings: Bool {
