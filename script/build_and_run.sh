@@ -48,13 +48,16 @@ validate_version_values
 
 pkill -x "$APP_NAME" >/dev/null 2>&1 || true
 
-SWIFT_BUILD_ARGS=()
-if [[ -n "${SWIFT_BUILD_SCRATCH:-}" ]]; then
-  SWIFT_BUILD_ARGS+=(--scratch-path "$SWIFT_BUILD_SCRATCH")
-fi
+swift_build() {
+  if [[ -n "${SWIFT_BUILD_SCRATCH:-}" ]]; then
+    swift build --scratch-path "$SWIFT_BUILD_SCRATCH" "$@"
+  else
+    swift build "$@"
+  fi
+}
 
-swift build "${SWIFT_BUILD_ARGS[@]}"
-BUILD_BINARY="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)/$APP_NAME"
+swift_build
+BUILD_BINARY="$(swift_build --show-bin-path)/$APP_NAME"
 
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_MACOS"
