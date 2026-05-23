@@ -33,6 +33,7 @@ struct DetailView: View {
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .ignoresSafeArea(.container, edges: .top)
             }
         }
         .onChange(of: model.selectedScope) { _, _ in
@@ -96,12 +97,7 @@ struct DetailView: View {
                         TodoRowView(
                             item: item,
                             isSelected: selectedTodoID == item.id,
-                            onSelect: { selectedTodoID = item.id },
-                            onHoverChanged: { hovering in
-                                if !hovering && selectedTodoID == item.id {
-                                    clearSelection()
-                                }
-                            }
+                            onSelect: { selectedTodoID = item.id }
                         )
                     }
                 }
@@ -309,12 +305,7 @@ struct DetailView: View {
             TodoRowView(
                 item: item,
                 isSelected: selectedTodoID == item.id,
-                onSelect: { selectedTodoID = item.id },
-                onHoverChanged: { hovering in
-                    if !hovering && selectedTodoID == item.id {
-                        clearSelection()
-                    }
-                }
+                onSelect: { selectedTodoID = item.id }
             )
         }
     }
@@ -323,12 +314,7 @@ struct DetailView: View {
         TodoRowView(
             item: item,
             isSelected: selectedTodoID == item.id,
-            onSelect: { selectedTodoID = item.id },
-            onHoverChanged: { hovering in
-                if !hovering && selectedTodoID == item.id {
-                    clearSelection()
-                }
-            }
+            onSelect: { selectedTodoID = item.id }
         )
             .draggable(item.id)
             .dropDestination(for: String.self) { draggedIDs, _ in
@@ -369,7 +355,7 @@ private struct DetailTopHeader: View {
 
 private enum DetailLayout {
     static let contentHorizontalPadding: CGFloat = 20
-    static let headerTopPadding: CGFloat = 12
+    static let headerTopPadding: CGFloat = 76
 }
 
 private struct CenteredEmptyState: View {

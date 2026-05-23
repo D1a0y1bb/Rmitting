@@ -83,6 +83,8 @@ struct SidebarView: View {
                     AddGroupPopover(isPresented: $isAddingGroup)
                 }
             }
+
+            ToolbarSpacer(.flexible, placement: .primaryAction)
         }
         .sheet(item: $renamingGroup) { group in
             RenameGroupSheet(group: group) {

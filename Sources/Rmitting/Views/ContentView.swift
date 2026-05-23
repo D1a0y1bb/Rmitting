@@ -26,80 +26,17 @@ struct ContentView: View {
                     AccessStateView()
                 }
             }
-        }
-        .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
-        .toolbar {
-            ToolbarSpacer(.flexible, placement: .primaryAction)
-
-            ToolbarItemGroup(placement: .primaryAction) {
-                if model.accessState.allowsReadWrite {
-                    ShareLink(
-                        item: model.currentShareText,
-                        subject: Text(model.currentTitle),
-                        message: Text("来自 \(AppIdentity.displayName)")
-                    ) {
-                        Label("分享", systemImage: "square.and.arrow.up")
-                    }
-                    .help("分享当前清单")
-
-                    Button {
-                        isAddingSection = true
-                    } label: {
-                        Label("新建分区", systemImage: "text.badge.plus")
-                    }
-                    .help("新建分区")
-                    .disabled(!model.canAddSectionInCurrentScope)
-                    .popover(isPresented: $isAddingSection) {
-                        AddSectionPopover(isPresented: $isAddingSection)
-                    }
-
-                    Button {
-                        Task { await model.addTodoOrFocusComposer() }
-                    } label: {
-                        Label("添加待办", systemImage: "plus")
-                    }
-                    .help("添加待办")
-                    .disabled(!model.canStartTodoCreationInCurrentContext)
-
-                    if case .deleted = model.selectedScope {
-                        Button {
-                            isConfirmingEmptyRecentlyDeleted = true
-                        } label: {
-                            Label("清空最近删除", systemImage: "trash")
-                        }
-                        .help("清空最近删除")
-                        .disabled(model.deletedItems.isEmpty)
-                    } else {
-                        if model.canRestoreArchivedInCurrentScope {
-                            Button {
-                                model.restoreAllArchived()
-                            } label: {
-                                Label("恢复全部", systemImage: "arrow.uturn.backward")
-                            }
-                            .help("恢复全部")
-                        }
-                    }
-                }
-
-                Toggle(
-                    isOn: Binding(
-                        get: { model.isPinned },
-                        set: { model.setPinned($0) }
-                    )
-                ) {
-                    Label("置顶", systemImage: model.isPinned ? "pin.fill" : "pin")
-                }
-                .toggleStyle(.button)
-                .help("置顶")
+            .toolbar {
+                mainToolbarItems
             }
+            .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
         }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(AppIdentity.displayName)
         .toolbar(removing: .title)
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background(Color(nsColor: .textBackgroundColor).ignoresSafeArea())
-        .background(WindowWidthObserver { width in
-            updateWindowWidth(width)
+        .background(WindowWidthObserver { width, isLiveResize in
+            updateWindowWidth(width, isLiveResize: isLiveResize)
         })
         .background(ToolbarCustomizationDisabler().frame(width: 0, height: 0))
         .onAppear {
@@ -142,6 +79,69 @@ struct ContentView: View {
         }
     }
 
+    @ToolbarContentBuilder
+    private var mainToolbarItems: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if model.accessState.allowsReadWrite {
+                ShareLink(
+                    item: model.currentShareText,
+                    subject: Text(model.currentTitle),
+                    message: Text("来自 \(AppIdentity.displayName)")
+                ) {
+                    Label("分享", systemImage: "square.and.arrow.up")
+                }
+                .help("分享当前清单")
+
+                Button {
+                    isAddingSection = true
+                } label: {
+                    Label("新建分区", systemImage: "text.badge.plus")
+                }
+                .help("新建分区")
+                .disabled(!model.canAddSectionInCurrentScope)
+                .popover(isPresented: $isAddingSection) {
+                    AddSectionPopover(isPresented: $isAddingSection)
+                }
+
+                Button {
+                    Task { await model.addTodoOrFocusComposer() }
+                } label: {
+                    Label("添加待办", systemImage: "plus")
+                }
+                .help("添加待办")
+                .disabled(!model.canStartTodoCreationInCurrentContext)
+
+                if case .deleted = model.selectedScope {
+                    Button {
+                        isConfirmingEmptyRecentlyDeleted = true
+                    } label: {
+                        Label("清空最近删除", systemImage: "trash")
+                    }
+                    .help("清空最近删除")
+                    .disabled(model.deletedItems.isEmpty)
+                } else if model.canRestoreArchivedInCurrentScope {
+                    Button {
+                        model.restoreAllArchived()
+                    } label: {
+                        Label("恢复全部", systemImage: "arrow.uturn.backward")
+                    }
+                    .help("恢复全部")
+                }
+            }
+
+            Toggle(
+                isOn: Binding(
+                    get: { model.isPinned },
+                    set: { model.setPinned($0) }
+                )
+            ) {
+                Label("置顶", systemImage: model.isPinned ? "pin.fill" : "pin")
+            }
+            .toggleStyle(.button)
+            .help("置顶")
+        }
+    }
+
     private var sidebarCollapsed: Bool {
         columnVisibility == .detailOnly
     }
@@ -165,12 +165,19 @@ struct ContentView: View {
         }
     }
 
-    private func updateWindowWidth(_ width: CGFloat) {
-        guard width > 0, abs(width - windowWidth) >= 1 else {
+    private func updateWindowWidth(_ width: CGFloat, isLiveResize: Bool) {
+        guard width > 0 else {
             return
         }
 
-        windowWidth = width
+        if abs(width - windowWidth) >= 1 {
+            windowWidth = width
+        }
+
+        guard !isLiveResize else {
+            return
+        }
+
         applySidebarPolicy(windowWidth: width)
     }
 

@@ -5,7 +5,6 @@ struct TodoRowView: View {
     let item: TodoItem
     let isSelected: Bool
     let onSelect: () -> Void
-    let onHoverChanged: (Bool) -> Void
 
     @State private var draftTitle = ""
     @State private var detailsItem: TodoItem?
@@ -16,13 +15,11 @@ struct TodoRowView: View {
     init(
         item: TodoItem,
         isSelected: Bool = false,
-        onSelect: @escaping () -> Void = {},
-        onHoverChanged: @escaping (Bool) -> Void = { _ in }
+        onSelect: @escaping () -> Void = {}
     ) {
         self.item = item
         self.isSelected = isSelected
         self.onSelect = onSelect
-        self.onHoverChanged = onHoverChanged
     }
 
     var body: some View {
@@ -108,7 +105,6 @@ struct TodoRowView: View {
         }
         .onHover { hovering in
             isHovering = hovering
-            onHoverChanged(hovering)
         }
         .contextMenu {
             Button {
@@ -236,7 +232,7 @@ struct TodoRowView: View {
     }
 
     private var showsSelectionBackground: Bool {
-        isSelected && (isHovering || isEditing || detailsItem != nil)
+        isSelected
     }
 }
 

@@ -83,6 +83,7 @@ struct WindowHost: NSViewRepresentable {
 
             window.title = AppIdentity.displayName
             window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = false
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .automatic
         }
