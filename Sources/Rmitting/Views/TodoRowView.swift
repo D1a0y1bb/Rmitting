@@ -23,12 +23,11 @@ struct TodoRowView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: ReminderRowMetrics.textSpacing) {
+        HStack(alignment: .center, spacing: ReminderRowMetrics.textSpacing) {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
                 onSelect()
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
-            .padding(.top, ReminderRowMetrics.controlTopInset)
 
             VStack(alignment: .leading, spacing: 2) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)
@@ -52,10 +51,11 @@ struct TodoRowView: View {
                     .onTapGesture {
                         onSelect()
                     }
+                    .offset(y: ReminderRowMetrics.textVisualOffset)
             }
-            .padding(.top, ReminderRowMetrics.textTopInset)
+            .frame(minHeight: ReminderRowMetrics.controlSize, alignment: .center)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
 
             Button {
                 onSelect()
@@ -64,28 +64,29 @@ struct TodoRowView: View {
                 Image(systemName: "info.circle")
                     .font(.system(size: ReminderRowMetrics.infoIconSize, weight: .regular))
                     .frame(
-                        width: ReminderRowMetrics.controlSize,
-                        height: ReminderRowMetrics.controlSize,
+                        width: ReminderRowMetrics.infoHitSize,
+                        height: ReminderRowMetrics.infoHitSize,
                         alignment: .center
                     )
-                    .contentShape(Circle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(.blue)
             .opacity(shouldShowDetailsButton ? 1 : 0)
             .allowsHitTesting(true)
-            .padding(.top, ReminderRowMetrics.controlTopInset)
             .help("详情")
             .popover(item: $detailsItem, attachmentAnchor: .point(.trailing), arrowEdge: .trailing) { detailsItem in
                 TodoDetailsPopover(item: detailsItem)
             }
+            .padding(.trailing, ReminderRowMetrics.infoTrailingInset)
         }
         .padding(.vertical, ReminderRowMetrics.rowVerticalPadding)
+        .frame(minHeight: ReminderRowMetrics.rowMinHeight, alignment: .center)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if isSelected {
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.primary.opacity(0.08))
+                    .fill(Color.primary.opacity(ReminderRowMetrics.selectionOpacity))
             }
         }
         .contentShape(Rectangle())
@@ -249,11 +250,14 @@ private struct CompletionButton: View {
 
 private enum ReminderRowMetrics {
     static let controlSize: CGFloat = 17
-    static let controlTopInset: CGFloat = 3
     static let infoIconSize: CGFloat = 17
-    static let textSpacing: CGFloat = 11
-    static let textTopInset: CGFloat = 2
-    static let rowVerticalPadding: CGFloat = 3
+    static let infoHitSize: CGFloat = 24
+    static let infoTrailingInset: CGFloat = 4
+    static let textSpacing: CGFloat = 10
+    static let textVisualOffset: CGFloat = 1
+    static let rowVerticalPadding: CGFloat = 2
+    static let rowMinHeight: CGFloat = 28
+    static let selectionOpacity: Double = 0.065
 }
 
 struct DeletedTodoRowView: View {
