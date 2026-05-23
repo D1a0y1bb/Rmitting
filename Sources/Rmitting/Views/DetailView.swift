@@ -35,7 +35,6 @@ struct DetailView: View {
                 }
             }
         }
-        .navigationTitle("")
     }
 
     @ViewBuilder

@@ -23,8 +23,6 @@ struct ContentView: View {
         }
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
         .toolbar {
-            ToolbarSpacer(.flexible, placement: .primaryAction)
-
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {
                     ShareLink(
@@ -116,8 +114,9 @@ struct ContentView: View {
                 .help("置顶")
             }
         }
-        .toolbar(removing: .title)
+        .navigationTitle(AppIdentity.displayName)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .background(ToolbarCustomizationDisabler().frame(width: 0, height: 0))
         .safeAreaInset(edge: .top) {
             if let errorMessage = model.errorMessage {
                 ErrorBanner(message: errorMessage) {

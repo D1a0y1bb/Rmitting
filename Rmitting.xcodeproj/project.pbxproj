@@ -16,6 +16,8 @@
 		30C6243797309E1248397A3C /* LocalMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED72A513091C67041EB5B93 /* LocalMetadataStore.swift */; };
 		3B01C58EAF6F5D69E7252FA8 /* AccessStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440C3DA6ADFD5C8E54A6A954 /* AccessStateView.swift */; };
 		429B990182F2047A93348A2F /* TodoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB124499B86444B077D9095 /* TodoViewModel.swift */; };
+		47C3FA3991E9DCCD0D272E8B /* NativeToolbarSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 191DF0EAE2DA37B020CF138A /* NativeToolbarSupport.swift */; };
+		4A59EFE71B127D73D32E69C8 /* NativeToolbarSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 191DF0EAE2DA37B020CF138A /* NativeToolbarSupport.swift */; };
 		5124B77B4C5069CDB16CDF16 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4092ACB3E8B52ADB8FE11E05 /* AppKit.framework */; };
 		5204831BA1B33F41BD9550A8 /* SystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C80BA9E39E246B611E94DDE /* SystemSettings.swift */; };
 		58D280D2925C805003DB4D93 /* AboutPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE6751ABD086AA0E000ED85 /* AboutPanel.swift */; };
@@ -64,6 +66,7 @@
 		0C80BA9E39E246B611E94DDE /* SystemSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSettings.swift; sourceTree = "<group>"; };
 		0D2ED8DF44DAC17085176808 /* RmittingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RmittingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1837D7272FC8FA10919F31B0 /* DetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailView.swift; sourceTree = "<group>"; };
+		191DF0EAE2DA37B020CF138A /* NativeToolbarSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeToolbarSupport.swift; sourceTree = "<group>"; };
 		27AD9E8A2CCA251FEC250F6E /* LocalMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMetadataTests.swift; sourceTree = "<group>"; };
 		2E446B6E5FCD807A6194F946 /* Coding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Coding.swift; sourceTree = "<group>"; };
 		3ED72A513091C67041EB5B93 /* LocalMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalMetadataStore.swift; sourceTree = "<group>"; };
@@ -205,6 +208,7 @@
 				9CE6751ABD086AA0E000ED85 /* AboutPanel.swift */,
 				BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */,
 				2E446B6E5FCD807A6194F946 /* Coding.swift */,
+				191DF0EAE2DA37B020CF138A /* NativeToolbarSupport.swift */,
 				0C80BA9E39E246B611E94DDE /* SystemSettings.swift */,
 			);
 			path = Support;
@@ -378,6 +382,7 @@
 				20E93E3732D69E3D82213232 /* ContentView.swift in Sources */,
 				604B62E9DF6E93E198561657 /* DetailView.swift in Sources */,
 				F3B46A8AAC43B9FB17DEEC65 /* LocalMetadataStore.swift in Sources */,
+				47C3FA3991E9DCCD0D272E8B /* NativeToolbarSupport.swift in Sources */,
 				90279BEA1863135038D4AA53 /* ReminderStore.swift in Sources */,
 				9CEE47C6EFE95273E7759B82 /* RmittingApp.swift in Sources */,
 				CFDD6477D5E2A40980118923 /* SettingsView.swift in Sources */,
@@ -402,6 +407,7 @@
 				710BAA05442D68663F8CE1A0 /* ContentView.swift in Sources */,
 				D5ABECE33FB00C78973E3A15 /* DetailView.swift in Sources */,
 				30C6243797309E1248397A3C /* LocalMetadataStore.swift in Sources */,
+				4A59EFE71B127D73D32E69C8 /* NativeToolbarSupport.swift in Sources */,
 				C7E7B2E316F73A4054F04676 /* ReminderStore.swift in Sources */,
 				E3B1D2E5E580E45D63F43C36 /* SettingsView.swift in Sources */,
 				1F1FB0E8793E3798A2B018C5 /* SidebarView.swift in Sources */,
