@@ -43,6 +43,7 @@ struct WindowHost: NSViewRepresentable {
         private var didRestoreFrame = false
         private var isRestoringFrame = false
         private var lastReportedFrame: WindowFrame?
+        private var chromeRefreshTask: Task<Void, Never>?
         private let minimumSize = NSSize(width: 720, height: 520)
         private let frameSaveDelay: TimeInterval = 0.25
 
@@ -57,6 +58,7 @@ struct WindowHost: NSViewRepresentable {
         }
 
         deinit {
+            chromeRefreshTask?.cancel()
             NSObject.cancelPreviousPerformRequests(withTarget: self)
         }
 
@@ -67,18 +69,36 @@ struct WindowHost: NSViewRepresentable {
                 self.window = window
                 window.delegate = self
                 window.identifier = NSUserInterfaceItemIdentifier(AppIdentity.windowIdentifier)
-                window.title = AppIdentity.displayName
-                window.titleVisibility = .visible
-                window.titlebarSeparatorStyle = .none
-                window.toolbarStyle = .automatic
                 window.isReleasedWhenClosed = false
                 window.tabbingMode = .disallowed
                 window.minSize = minimumSize
                 window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             }
 
+            applyWindowChrome()
+            scheduleWindowChromeRefresh()
             restoreFrameIfNeeded()
             applyWindowState()
+        }
+
+        private func applyWindowChrome() {
+            guard let window else { return }
+
+            window.title = AppIdentity.displayName
+            window.titleVisibility = .visible
+            window.titlebarSeparatorStyle = .none
+            window.toolbarStyle = .automatic
+        }
+
+        private func scheduleWindowChromeRefresh() {
+            chromeRefreshTask?.cancel()
+            chromeRefreshTask = Task { @MainActor [weak self] in
+                for delay in [80_000_000, 260_000_000, 700_000_000] {
+                    try? await Task.sleep(nanoseconds: UInt64(delay))
+                    guard !Task.isCancelled else { return }
+                    self?.applyWindowChrome()
+                }
+            }
         }
 
         func applyWindowState() {

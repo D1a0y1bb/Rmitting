@@ -20,6 +20,7 @@ struct RmittingApp: App {
         }
         .defaultLaunchBehavior(.presented)
         .defaultSize(width: 980, height: 640)
+        .windowStyle(.titleBar)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("关于 \(AppIdentity.displayName)") {
