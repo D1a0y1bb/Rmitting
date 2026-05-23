@@ -23,6 +23,8 @@ struct ContentView: View {
         }
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
         .toolbar {
+            ToolbarSpacer(.flexible, placement: .primaryAction)
+
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {
                     ShareLink(
