@@ -13,7 +13,7 @@ struct DetailView: View {
                 CenteredEmptyState(
                     title: "没有搜索结果",
                     systemImage: "magnifyingglass",
-                    subtitle: searchQuery
+                    subtitle: "未找到“\(searchQuery)”"
                 )
             } else if isDeletedScope && filteredDeletedItems.isEmpty {
                 CenteredEmptyState(
@@ -165,8 +165,15 @@ struct DetailView: View {
             return model.visibleItems
         }
 
-        return model.visibleItems.filter {
-            $0.title.localizedCaseInsensitiveContains(searchQuery)
+        return model.visibleItems.filter { item in
+            [
+                item.title,
+                item.notes,
+                item.location,
+                item.reminderListTitle
+            ]
+            .compactMap { $0 }
+            .contains { $0.localizedCaseInsensitiveContains(searchQuery) }
         }
     }
 
@@ -175,8 +182,15 @@ struct DetailView: View {
             return model.deletedItems
         }
 
-        return model.deletedItems.filter {
-            $0.title.localizedCaseInsensitiveContains(searchQuery)
+        return model.deletedItems.filter { item in
+            [
+                item.title,
+                item.notes,
+                item.location,
+                item.reminderListTitle
+            ]
+            .compactMap { $0 }
+            .contains { $0.localizedCaseInsensitiveContains(searchQuery) }
         }
     }
 

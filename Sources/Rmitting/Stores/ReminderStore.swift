@@ -15,6 +15,7 @@ protocol ReminderStoring: AnyObject {
         notes: String?,
         priority: Int,
         dueDate: Date?,
+        location: String?,
         calendarIdentifier: String?
     ) throws -> ReminderSnapshot
     func updateTitle(id: String, title: String) throws
@@ -22,7 +23,7 @@ protocol ReminderStoring: AnyObject {
     func updateNotes(id: String, notes: String?) throws
     func updatePriority(id: String, priority: Int) throws
     func updateDueDate(id: String, dueDate: Date?) throws
-    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?, location: String?) throws
     func moveReminder(id: String, toCalendarIdentifier calendarIdentifier: String?) throws -> ReminderSnapshot
     func deleteReminder(id: String) throws
 }
@@ -166,6 +167,7 @@ final class ReminderStore {
         notes: String? = nil,
         priority: Int = 0,
         dueDate: Date? = nil,
+        location: String? = nil,
         calendarIdentifier: String? = nil
     ) throws -> ReminderSnapshot {
         let calendar = try destinationCalendar(withIdentifier: calendarIdentifier)
@@ -175,6 +177,7 @@ final class ReminderStore {
         reminder.notes = normalizedNotes(notes)
         reminder.priority = try Self.eventKitPriority(from: priority)
         reminder.dueDateComponents = Self.dueDateComponents(from: dueDate)
+        reminder.location = normalizedLocation(location)
         reminder.calendar = calendar
         try eventStore.save(reminder, commit: true)
         return Self.makeSnapshot(from: reminder)
@@ -192,11 +195,12 @@ final class ReminderStore {
         try eventStore.save(reminder, commit: true)
     }
 
-    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws {
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?, location: String?) throws {
         let reminder = try reminderInAccessibleCalendar(with: id)
         reminder.notes = normalizedNotes(notes)
         reminder.priority = try Self.eventKitPriority(from: priority)
         reminder.dueDateComponents = Self.dueDateComponents(from: dueDate)
+        reminder.location = normalizedLocation(location)
         try eventStore.save(reminder, commit: true)
     }
 
@@ -377,6 +381,11 @@ final class ReminderStore {
         return trimmed?.isEmpty == true ? nil : trimmed
     }
 
+    private func normalizedLocation(_ location: String?) -> String? {
+        let trimmed = location?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == true ? nil : trimmed
+    }
+
     nonisolated private static func normalizedCalendarIdentifier(_ identifier: String?) -> String? {
         let trimmed = identifier?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == true ? nil : trimmed
@@ -423,6 +432,7 @@ final class ReminderStore {
             isCompleted: reminder.isCompleted,
             priority: Int(reminder.priority),
             dueDate: date(from: reminder.dueDateComponents),
+            location: reminder.location,
             creationDate: reminder.creationDate,
             lastModifiedDate: reminder.lastModifiedDate,
             reminderListIdentifier: reminder.calendar.calendarIdentifier,

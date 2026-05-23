@@ -4,9 +4,10 @@ struct ContentView: View {
     @Environment(TodoViewModel.self) private var model
     @State private var isConfirmingEmptyRecentlyDeleted = false
     @State private var isAddingSection = false
-    @State private var searchText = ""
 
     var body: some View {
+        @Bindable var model = model
+
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
@@ -14,13 +15,13 @@ struct ContentView: View {
         } detail: {
             Group {
                 if model.accessState.allowsReadWrite {
-                    DetailView(searchText: $searchText)
+                    DetailView(searchText: $model.searchText)
                 } else {
                     AccessStateView()
                 }
             }
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: "搜索")
+        .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {
@@ -50,7 +51,7 @@ struct ContentView: View {
                         Label("添加待办", systemImage: "plus")
                     }
                     .help("添加待办")
-                    .disabled(!model.accessState.allowsReadWrite)
+                    .disabled(!model.canStartTodoCreationInCurrentContext)
                 }
 
                 Button {

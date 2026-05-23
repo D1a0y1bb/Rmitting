@@ -15,6 +15,7 @@ struct TodoItem: Identifiable, Equatable, Hashable {
     var isCompleted: Bool
     var priority: Int
     var dueDate: Date?
+    var location: String? = nil
     var groupID: String
     var sectionID: String?
     var sortOrder: Double
@@ -59,6 +60,7 @@ struct ReminderSnapshot: Equatable, Sendable {
     var isCompleted: Bool
     var priority: Int
     var dueDate: Date?
+    var location: String? = nil
     var creationDate: Date?
     var lastModifiedDate: Date?
     var reminderListIdentifier: String? = nil
@@ -109,6 +111,7 @@ struct TodoItemMetadata: Codable, Equatable {
 
 struct DeletedTodoItem: Identifiable, Codable, Equatable {
     var id: String
+    var externalID: String?
     var title: String
     var notes: String?
     var groupID: String
@@ -117,12 +120,14 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
     var wasCompleted: Bool
     var priority: Int
     var dueDate: Date?
+    var location: String?
     var deletedAt: Date
     var reminderListIdentifier: String?
     var reminderListTitle: String?
 
     enum CodingKeys: String, CodingKey {
         case id
+        case externalID
         case title
         case notes
         case groupID
@@ -131,6 +136,7 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         case wasCompleted
         case priority
         case dueDate
+        case location
         case deletedAt
         case reminderListIdentifier
         case reminderListTitle
@@ -138,6 +144,7 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
 
     init(
         id: String,
+        externalID: String? = nil,
         title: String,
         notes: String? = nil,
         groupID: String,
@@ -146,11 +153,13 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         wasCompleted: Bool,
         priority: Int = 0,
         dueDate: Date? = nil,
+        location: String? = nil,
         deletedAt: Date,
         reminderListIdentifier: String? = nil,
         reminderListTitle: String? = nil
     ) {
         self.id = id
+        self.externalID = externalID
         self.title = title
         self.notes = notes
         self.groupID = groupID
@@ -159,6 +168,7 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         self.wasCompleted = wasCompleted
         self.priority = priority
         self.dueDate = dueDate
+        self.location = location
         self.deletedAt = deletedAt
         self.reminderListIdentifier = reminderListIdentifier
         self.reminderListTitle = reminderListTitle
@@ -168,6 +178,7 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         id = try container.decode(String.self, forKey: .id)
+        externalID = try container.decodeIfPresent(String.self, forKey: .externalID)
         title = try container.decode(String.self, forKey: .title)
         notes = try container.decodeIfPresent(String.self, forKey: .notes)
         groupID = try container.decode(String.self, forKey: .groupID)
@@ -176,6 +187,7 @@ struct DeletedTodoItem: Identifiable, Codable, Equatable {
         wasCompleted = try container.decode(Bool.self, forKey: .wasCompleted)
         priority = try container.decodeIfPresent(Int.self, forKey: .priority) ?? 0
         dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        location = try container.decodeIfPresent(String.self, forKey: .location)
         deletedAt = try container.decode(Date.self, forKey: .deletedAt)
         reminderListIdentifier = try container.decodeIfPresent(String.self, forKey: .reminderListIdentifier)
         reminderListTitle = try container.decodeIfPresent(String.self, forKey: .reminderListTitle)

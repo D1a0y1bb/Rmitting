@@ -40,6 +40,7 @@ final class TodoViewModel {
     var reminderLists: [ReminderListOption] = [.rmittingDefault]
     var items: [TodoItem] = []
     var deletedItems: [DeletedTodoItem]
+    var searchText = ""
     var newTitle = ""
     var newGroupName = ""
     var renameGroupName = ""
@@ -197,6 +198,14 @@ final class TodoViewModel {
         selectedScope.acceptsNewTodos
     }
 
+    var isSearchActive: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var canStartTodoCreationInCurrentContext: Bool {
+        accessState.allowsReadWrite && canAddTodoInCurrentScope && !isSearchActive
+    }
+
     var canAddSectionInCurrentScope: Bool {
         currentSectionScopeID != nil
     }
@@ -327,7 +336,8 @@ final class TodoViewModel {
 
             do {
                 let snapshots = try await reminderStore.fetchReminders()
-                merge(snapshots)
+                let activeSnapshots = removePendingDeletedReminders(from: snapshots)
+                merge(activeSnapshots)
                 persistMetadata()
             } catch {
                 errorMessage = error.localizedDescription
@@ -348,7 +358,8 @@ final class TodoViewModel {
         sectionID: String?,
         notes: String? = nil,
         priority: Int = 0,
-        dueDate: Date? = nil
+        dueDate: Date? = nil,
+        location: String? = nil
     ) async -> Bool {
         let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, accessState.allowsReadWrite, canAddTodoInCurrentScope else { return false }
@@ -378,6 +389,7 @@ final class TodoViewModel {
                 notes: notes,
                 priority: min(max(priority, 0), 9),
                 dueDate: dueDate,
+                location: location,
                 calendarIdentifier: reminderListIdentifier
             )
             createdReminderID = snapshot.id
@@ -408,6 +420,14 @@ final class TodoViewModel {
     func addTodoOrFocusComposer() async {
         let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard accessState.allowsReadWrite else { return }
+        guard canAddTodoInCurrentScope else {
+            errorMessage = "请先选择可添加待办的清单"
+            return
+        }
+        guard !isSearchActive else {
+            errorMessage = "清除搜索后再添加待办"
+            return
+        }
 
         if title.isEmpty {
             focusComposerForNewTodo()
@@ -417,9 +437,13 @@ final class TodoViewModel {
     }
 
     func focusComposerForNewTodo(sectionID: String? = nil) {
-        if !canAddTodoInCurrentScope {
-            selectedScope = .group(selectedGroupID)
-            persistMetadata()
+        guard canAddTodoInCurrentScope else {
+            errorMessage = "请先选择可添加待办的清单"
+            return
+        }
+        guard !isSearchActive else {
+            errorMessage = "清除搜索后再添加待办"
+            return
         }
 
         newTodoFocusSectionID = sectionID
@@ -525,10 +549,11 @@ final class TodoViewModel {
     }
 
     @discardableResult
-    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) async -> Bool {
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?, location: String?) async -> Bool {
         guard accessState.allowsReadWrite else { return false }
 
         let normalizedNotes = normalizedNotes(notes)
+        let normalizedLocation = normalizedLocation(location)
         let normalizedPriority = min(max(priority, 0), 9)
         let previousItems = items
 
@@ -536,6 +561,7 @@ final class TodoViewModel {
             items[index].notes = normalizedNotes
             items[index].priority = normalizedPriority
             items[index].dueDate = dueDate
+            items[index].location = normalizedLocation
         }
 
         do {
@@ -543,7 +569,8 @@ final class TodoViewModel {
                 id: id,
                 notes: normalizedNotes,
                 priority: normalizedPriority,
-                dueDate: dueDate
+                dueDate: dueDate,
+                location: normalizedLocation
             )
             await refresh()
             return true
@@ -568,6 +595,7 @@ final class TodoViewModel {
         nextDeletedItems.insert(
             DeletedTodoItem(
                 id: itemForDeletion.id,
+                externalID: itemForDeletion.externalID,
                 title: itemForDeletion.title,
                 notes: itemForDeletion.notes,
                 groupID: itemForDeletion.groupID,
@@ -576,6 +604,7 @@ final class TodoViewModel {
                 wasCompleted: itemForDeletion.isCompleted,
                 priority: itemForDeletion.priority,
                 dueDate: itemForDeletion.dueDate,
+                location: itemForDeletion.location,
                 deletedAt: Date(),
                 reminderListIdentifier: itemForDeletion.reminderListIdentifier,
                 reminderListTitle: itemForDeletion.reminderListTitle
@@ -587,11 +616,8 @@ final class TodoViewModel {
         nextItemMetadata[id] = nil
         var nextArchivedReminderIDs = archivedReminderIDs
         nextArchivedReminderIDs.remove(id)
-        var didDeleteSystemReminder = false
 
         do {
-            try reminderStore.deleteReminder(id: id)
-            didDeleteSystemReminder = true
             try saveMetadata(
                 makeMetadata(
                     itemMetadata: nextItemMetadata,
@@ -605,33 +631,32 @@ final class TodoViewModel {
             deletedItems = nextDeletedItems
             items.removeAll { $0.id == id }
 
-            await refresh()
+            do {
+                try reminderStore.deleteReminder(id: id)
+                await refresh()
+            } catch {
+                let deleteError = error
+                items = previousItems
+                itemMetadata = previousItemMetadata
+                archivedReminderIDs = previousArchivedReminderIDs
+                deletedItems = previousDeletedItems
+                do {
+                    try saveMetadata(makeMetadata())
+                } catch {
+                    itemMetadata = nextItemMetadata
+                    archivedReminderIDs = nextArchivedReminderIDs
+                    deletedItems = nextDeletedItems
+                    items = previousItems.filter { $0.id != id }
+                    errorMessage = error.localizedDescription
+                    return
+                }
+                errorMessage = deleteError.localizedDescription
+            }
         } catch {
             items = previousItems
             itemMetadata = previousItemMetadata
             archivedReminderIDs = previousArchivedReminderIDs
             deletedItems = previousDeletedItems
-
-            if didDeleteSystemReminder,
-               let restoredSnapshot = try? reminderStore.createReminder(
-                   title: itemForDeletion.title,
-                   isCompleted: itemForDeletion.isCompleted,
-                   notes: itemForDeletion.notes,
-                   priority: itemForDeletion.priority,
-                   dueDate: itemForDeletion.dueDate,
-                   calendarIdentifier: itemForDeletion.reminderListIdentifier
-               ) {
-                restoreDeletedSystemReminder(
-                    originalID: id,
-                    snapshot: restoredSnapshot,
-                    previousItem: itemForDeletion,
-                    previousMetadata: previousItemMetadata[id],
-                    wasArchived: previousArchivedReminderIDs.contains(id)
-                )
-            } else {
-                applyMetadataToCurrentItems()
-            }
-
             errorMessage = error.localizedDescription
         }
     }
@@ -639,6 +664,7 @@ final class TodoViewModel {
     func moveTodo(id: String, toGroup groupID: String) {
         guard groups.contains(where: { $0.id == groupID }) else { return }
 
+        let previousState = captureMetadataMutationState()
         itemMetadata[id] = TodoItemMetadata(
             groupID: groupID,
             sectionID: nil,
@@ -646,7 +672,7 @@ final class TodoViewModel {
             externalID: itemMetadata[id]?.externalID
         )
         applyMetadataToCurrentItems()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     @discardableResult
@@ -713,6 +739,7 @@ final class TodoViewModel {
     func moveVisibleItems(from source: IndexSet, to destination: Int) {
         guard case let .group(groupID) = selectedScope else { return }
 
+        let previousState = captureMetadataMutationState()
         var ordered = items(for: .group(groupID))
         ordered.move(fromOffsets: source, toOffset: destination)
 
@@ -726,13 +753,14 @@ final class TodoViewModel {
         }
 
         applyMetadataToCurrentItems()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func moveVisibleItem(id: String, before targetID: String) {
         guard case let .group(groupID) = selectedScope,
               id != targetID else { return }
 
+        let previousState = captureMetadataMutationState()
         var ordered = items(for: .group(groupID))
         guard let sourceIndex = ordered.firstIndex(where: { $0.id == id }) else { return }
 
@@ -756,7 +784,7 @@ final class TodoViewModel {
         }
 
         applyMetadataToCurrentItems()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func restoreDeleted(_ item: DeletedTodoItem) async {
@@ -780,6 +808,7 @@ final class TodoViewModel {
                 notes: item.notes,
                 priority: item.priority,
                 dueDate: item.dueDate,
+                location: item.location,
                 calendarIdentifier: reminderListIdentifier
             )
             createdReminderID = snapshot.id
@@ -834,6 +863,7 @@ final class TodoViewModel {
         let name = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
 
+        let previousState = captureMetadataMutationState()
         let id = slug(for: name)
         if !groups.contains(where: { $0.id == id }) {
             groups.append(TodoGroup(id: id, name: name))
@@ -842,7 +872,7 @@ final class TodoViewModel {
         selectedGroupID = id
         selectedScope = .group(id)
         newGroupName = ""
-        persistMetadata()
+        guard persistMetadata(revertingTo: previousState) else { return }
         applyMetadataToCurrentItems()
     }
 
@@ -851,9 +881,10 @@ final class TodoViewModel {
         guard !trimmed.isEmpty,
               let index = groups.firstIndex(where: { $0.id == id }) else { return }
 
+        let previousState = captureMetadataMutationState()
         groups[index].name = trimmed
         renameGroupName = ""
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func addSection(named name: String) {
@@ -863,6 +894,7 @@ final class TodoViewModel {
         guard !trimmed.isEmpty else { return }
         let sectionName = uniqueSectionName(trimmed, in: scopeID)
 
+        let previousState = captureMetadataMutationState()
         sections.append(
             TodoSection(
                 id: UUID().uuidString,
@@ -871,7 +903,7 @@ final class TodoViewModel {
                 sortOrder: nextSectionSortOrder(in: scopeID)
             )
         )
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func renameSection(id: String, to name: String) {
@@ -879,17 +911,19 @@ final class TodoViewModel {
         guard !trimmed.isEmpty,
               let index = sections.firstIndex(where: { $0.id == id }) else { return }
 
+        let previousState = captureMetadataMutationState()
         sections[index].name = uniqueSectionName(
             trimmed,
             in: sections[index].scopeID,
             excluding: id
         )
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func deleteSection(id: String) {
         guard sections.contains(where: { $0.id == id }) else { return }
 
+        let previousState = captureMetadataMutationState()
         sections.removeAll { $0.id == id }
         for (itemID, metadata) in itemMetadata where metadata.sectionID == id {
             itemMetadata[itemID] = TodoItemMetadata(
@@ -900,7 +934,7 @@ final class TodoViewModel {
             )
         }
         applyMetadataToCurrentItems()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func moveTodo(id: String, toSection sectionID: String?) {
@@ -916,6 +950,7 @@ final class TodoViewModel {
             resolvedSectionID = nil
         }
 
+        let previousState = captureMetadataMutationState()
         itemMetadata[id] = TodoItemMetadata(
             groupID: metadata.groupID,
             sectionID: resolvedSectionID,
@@ -926,13 +961,14 @@ final class TodoViewModel {
             items[index].sectionID = resolvedSectionID
         }
         applyMetadataToCurrentItems()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func deleteSelectedGroup() {
         guard case let .group(groupToDelete) = selectedScope,
               groupToDelete != TodoGroup.inbox.id else { return }
 
+        let previousState = captureMetadataMutationState()
         groups.removeAll { $0.id == groupToDelete }
         selectedGroupID = TodoGroup.inbox.id
         selectedScope = .group(TodoGroup.inbox.id)
@@ -947,18 +983,20 @@ final class TodoViewModel {
         }
 
         sections.removeAll { $0.scopeID == sectionScopeID(forGroupID: groupToDelete) }
-        persistMetadata()
+        guard persistMetadata(revertingTo: previousState) else { return }
         applyMetadataToCurrentItems()
     }
 
     func setSelectedGroup(_ id: String) {
         guard groups.contains(where: { $0.id == id }) else { return }
+        let previousState = captureMetadataMutationState()
         selectedGroupID = id
         selectedScope = .group(id)
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setSelectedScope(_ scope: SidebarScope) {
+        let previousState = captureMetadataMutationState()
         selectedScope = scope
 
         if case let .group(id) = scope,
@@ -966,82 +1004,96 @@ final class TodoViewModel {
             selectedGroupID = id
         }
 
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setShowCompleted(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         showCompleted = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setPinned(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         isPinned = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setDefaultReminderList(identifier: String?) {
         guard reminderLists.contains(where: { $0.identifier == identifier }) else { return }
 
+        let previousState = captureMetadataMutationState()
         reminderListIdentifier = identifier
         reminderStore.setCalendarIdentifier(identifier)
         loadReminderLists()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setAllDayNotificationEnabled(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         allDayNotificationEnabled = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setAllDayNotificationTime(hour: Int, minute: Int) {
+        let previousState = captureMetadataMutationState()
         allDayNotificationHour = min(max(hour, 0), 23)
         allDayNotificationMinute = min(max(minute, 0), 59)
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setAllDayRemindersBecomeOverdueNextDay(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         allDayRemindersBecomeOverdueNextDay = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setBadgeIncludesTodayDue(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         badgeIncludesTodayDue = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setManualTimeZoneEnabled(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         manualTimeZoneEnabled = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setAssignmentNotificationsMuted(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         assignmentNotificationsMuted = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setAddReminderSuggestionsEnabled(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         addReminderSuggestionsEnabled = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setShoppingAutoLanguageEnabled(_ value: Bool) {
+        let previousState = captureMetadataMutationState()
         shoppingAutoLanguageEnabled = value
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func setShoppingLanguageIdentifier(_ identifier: String?) {
+        let previousState = captureMetadataMutationState()
         shoppingLanguageIdentifier = identifier
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func resetShoppingCategoryLearning() {
+        let previousState = captureMetadataMutationState()
         shoppingCategoryLearningResetAt = Date()
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func updateWindowFrame(_ frame: WindowFrame) {
+        let previousState = captureMetadataMutationState()
         savedWindowFrame = frame
-        persistMetadata()
+        persistMetadata(revertingTo: previousState)
     }
 
     func loadReminderLists() {
@@ -1072,9 +1124,10 @@ final class TodoViewModel {
             }
 
             if reminderListIdentifier != defaultList.identifier {
+                let previousState = captureMetadataMutationState()
                 reminderListIdentifier = defaultList.identifier
                 reminderStore.setCalendarIdentifier(defaultList.identifier)
-                persistMetadata()
+                persistMetadata(revertingTo: previousState)
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -1192,6 +1245,55 @@ final class TodoViewModel {
             .sorted(by: itemSort)
     }
 
+    private func removePendingDeletedReminders(from snapshots: [ReminderSnapshot]) -> [ReminderSnapshot] {
+        guard !deletedItems.isEmpty else { return snapshots }
+
+        return snapshots.filter { snapshot in
+            guard let deletedItem = deletedItems.first(where: { pendingDeletedItem($0, matches: snapshot) }) else {
+                return true
+            }
+
+            do {
+                try reminderStore.deleteReminder(id: snapshot.id)
+                return false
+            } catch {
+                restorePendingDeletedItem(deletedItem, from: snapshot)
+                errorMessage = error.localizedDescription
+                return true
+            }
+        }
+    }
+
+    private func pendingDeletedItem(_ item: DeletedTodoItem, matches snapshot: ReminderSnapshot) -> Bool {
+        if item.id == snapshot.id {
+            return true
+        }
+
+        guard let itemExternalID = item.externalID,
+              let snapshotExternalID = snapshot.externalID else {
+            return false
+        }
+
+        return itemExternalID == snapshotExternalID
+    }
+
+    private func restorePendingDeletedItem(_ item: DeletedTodoItem, from snapshot: ReminderSnapshot) {
+        let groupID = groups.contains(where: { $0.id == item.groupID }) ? item.groupID : TodoGroup.inbox.id
+        let sectionID = snapshot.reminderListIdentifier.flatMap { reminderListID in
+            validSectionID(item.sectionID, in: sectionScopeID(forReminderListID: reminderListID))
+        } ?? validSectionID(item.sectionID, in: sectionScopeID(forGroupID: groupID))
+
+        itemMetadata[item.id] = nil
+        archivedReminderIDs.remove(item.id)
+        deletedItems.removeAll { pendingDeletedItem($0, matches: snapshot) }
+        itemMetadata[snapshot.id] = TodoItemMetadata(
+            groupID: groupID,
+            sectionID: sectionID,
+            sortOrder: item.sortOrder,
+            externalID: snapshot.externalID ?? item.externalID
+        )
+    }
+
     func merge(_ snapshots: [ReminderSnapshot]) {
         var metadataByExternalID: [String: (id: String, metadata: TodoItemMetadata)] = [:]
         for (id, metadata) in itemMetadata {
@@ -1266,6 +1368,7 @@ final class TodoViewModel {
                 isCompleted: snapshot.isCompleted,
                 priority: snapshot.priority,
                 dueDate: snapshot.dueDate,
+                location: snapshot.location,
                 groupID: metadata.groupID,
                 sectionID: metadata.sectionID,
                 sortOrder: metadata.sortOrder,
@@ -1340,43 +1443,6 @@ final class TodoViewModel {
         items.sort(by: itemSort)
     }
 
-    private func restoreDeletedSystemReminder(
-        originalID: String,
-        snapshot: ReminderSnapshot,
-        previousItem: TodoItem,
-        previousMetadata: TodoItemMetadata?,
-        wasArchived: Bool
-    ) {
-        let restoredMetadata = TodoItemMetadata(
-            groupID: previousMetadata?.groupID ?? previousItem.groupID,
-            sectionID: previousMetadata?.sectionID ?? previousItem.sectionID,
-            sortOrder: previousMetadata?.sortOrder ?? previousItem.sortOrder,
-            externalID: snapshot.externalID
-        )
-
-        if snapshot.id != originalID {
-            itemMetadata[originalID] = nil
-            archivedReminderIDs.remove(originalID)
-        }
-        itemMetadata[snapshot.id] = restoredMetadata
-
-        if wasArchived {
-            archivedReminderIDs.insert(snapshot.id)
-        }
-
-        items.removeAll { $0.id == originalID || $0.id == snapshot.id }
-        items.append(
-            todoItem(
-                from: snapshot,
-                metadata: restoredMetadata,
-                isArchived: wasArchived,
-                fallbackReminderListIdentifier: previousItem.reminderListIdentifier,
-                fallbackReminderListTitle: previousItem.reminderListTitle
-            )
-        )
-        items.sort(by: itemSort)
-    }
-
     private func todoItem(
         from snapshot: ReminderSnapshot,
         metadata: TodoItemMetadata,
@@ -1392,6 +1458,7 @@ final class TodoViewModel {
             isCompleted: snapshot.isCompleted,
             priority: snapshot.priority,
             dueDate: snapshot.dueDate,
+            location: snapshot.location,
             groupID: metadata.groupID,
             sectionID: metadata.sectionID,
             sortOrder: metadata.sortOrder,
@@ -1436,6 +1503,117 @@ final class TodoViewModel {
             .max() ?? -1
 
         return currentMax + 1
+    }
+
+    private struct MetadataMutationState {
+        var groups: [TodoGroup]
+        var sections: [TodoSection]
+        var selectedGroupID: String
+        var selectedScope: SidebarScope
+        var showCompleted: Bool
+        var isPinned: Bool
+        var savedWindowFrame: WindowFrame?
+        var reminderListIdentifier: String?
+        var allDayNotificationEnabled: Bool
+        var allDayNotificationHour: Int
+        var allDayNotificationMinute: Int
+        var allDayRemindersBecomeOverdueNextDay: Bool
+        var badgeIncludesTodayDue: Bool
+        var manualTimeZoneEnabled: Bool
+        var assignmentNotificationsMuted: Bool
+        var addReminderSuggestionsEnabled: Bool
+        var shoppingAutoLanguageEnabled: Bool
+        var shoppingLanguageIdentifier: String?
+        var shoppingCategoryLearningResetAt: Date?
+        var reminderLists: [ReminderListOption]
+        var items: [TodoItem]
+        var deletedItems: [DeletedTodoItem]
+        var newTitle: String
+        var newGroupName: String
+        var renameGroupName: String
+        var newTodoFocusSectionID: String?
+        var newTodoFocusToken: UUID
+        var itemMetadata: [String: TodoItemMetadata]
+        var archivedReminderIDs: Set<String>
+    }
+
+    private func captureMetadataMutationState() -> MetadataMutationState {
+        MetadataMutationState(
+            groups: groups,
+            sections: sections,
+            selectedGroupID: selectedGroupID,
+            selectedScope: selectedScope,
+            showCompleted: showCompleted,
+            isPinned: isPinned,
+            savedWindowFrame: savedWindowFrame,
+            reminderListIdentifier: reminderListIdentifier,
+            allDayNotificationEnabled: allDayNotificationEnabled,
+            allDayNotificationHour: allDayNotificationHour,
+            allDayNotificationMinute: allDayNotificationMinute,
+            allDayRemindersBecomeOverdueNextDay: allDayRemindersBecomeOverdueNextDay,
+            badgeIncludesTodayDue: badgeIncludesTodayDue,
+            manualTimeZoneEnabled: manualTimeZoneEnabled,
+            assignmentNotificationsMuted: assignmentNotificationsMuted,
+            addReminderSuggestionsEnabled: addReminderSuggestionsEnabled,
+            shoppingAutoLanguageEnabled: shoppingAutoLanguageEnabled,
+            shoppingLanguageIdentifier: shoppingLanguageIdentifier,
+            shoppingCategoryLearningResetAt: shoppingCategoryLearningResetAt,
+            reminderLists: reminderLists,
+            items: items,
+            deletedItems: deletedItems,
+            newTitle: newTitle,
+            newGroupName: newGroupName,
+            renameGroupName: renameGroupName,
+            newTodoFocusSectionID: newTodoFocusSectionID,
+            newTodoFocusToken: newTodoFocusToken,
+            itemMetadata: itemMetadata,
+            archivedReminderIDs: archivedReminderIDs
+        )
+    }
+
+    private func restoreMetadataMutationState(_ state: MetadataMutationState) {
+        groups = state.groups
+        sections = state.sections
+        selectedGroupID = state.selectedGroupID
+        selectedScope = state.selectedScope
+        showCompleted = state.showCompleted
+        isPinned = state.isPinned
+        savedWindowFrame = state.savedWindowFrame
+        reminderListIdentifier = state.reminderListIdentifier
+        allDayNotificationEnabled = state.allDayNotificationEnabled
+        allDayNotificationHour = state.allDayNotificationHour
+        allDayNotificationMinute = state.allDayNotificationMinute
+        allDayRemindersBecomeOverdueNextDay = state.allDayRemindersBecomeOverdueNextDay
+        badgeIncludesTodayDue = state.badgeIncludesTodayDue
+        manualTimeZoneEnabled = state.manualTimeZoneEnabled
+        assignmentNotificationsMuted = state.assignmentNotificationsMuted
+        addReminderSuggestionsEnabled = state.addReminderSuggestionsEnabled
+        shoppingAutoLanguageEnabled = state.shoppingAutoLanguageEnabled
+        shoppingLanguageIdentifier = state.shoppingLanguageIdentifier
+        shoppingCategoryLearningResetAt = state.shoppingCategoryLearningResetAt
+        reminderLists = state.reminderLists
+        items = state.items
+        deletedItems = state.deletedItems
+        newTitle = state.newTitle
+        newGroupName = state.newGroupName
+        renameGroupName = state.renameGroupName
+        newTodoFocusSectionID = state.newTodoFocusSectionID
+        newTodoFocusToken = state.newTodoFocusToken
+        itemMetadata = state.itemMetadata
+        archivedReminderIDs = state.archivedReminderIDs
+        reminderStore.setCalendarIdentifier(state.reminderListIdentifier)
+    }
+
+    @discardableResult
+    private func persistMetadata(revertingTo state: MetadataMutationState) -> Bool {
+        do {
+            try saveMetadata(makeMetadata())
+            return true
+        } catch {
+            restoreMetadataMutationState(state)
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 
     private func persistMetadata() {
@@ -1569,6 +1747,11 @@ final class TodoViewModel {
 
     private func normalizedNotes(_ notes: String?) -> String? {
         let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == true ? nil : trimmed
+    }
+
+    private func normalizedLocation(_ location: String?) -> String? {
+        let trimmed = location?.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed?.isEmpty == true ? nil : trimmed
     }
 

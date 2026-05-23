@@ -5,7 +5,7 @@ Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 ## 功能
 
 - 新增、完成、编辑、删除待办
-- 待办备注、优先级、截止时间同步到 Apple Reminders
+- 待办备注、优先级、截止时间、位置同步到 Apple Reminders
 - 读取所有可写的 Apple Reminders 列表
 - 本机清单在非搜索状态下拖拽排序
 - 本机清单分组
@@ -33,7 +33,7 @@ xcodegen generate
 命令行构建：
 
 ```bash
-xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath DerivedData build
+xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath /tmp/Rmitting-DerivedData build
 ```
 
 Codex Run 按钮和本地脚本也走同一个 Xcode scheme：
@@ -42,10 +42,10 @@ Codex Run 按钮和本地脚本也走同一个 Xcode scheme：
 ./script/build_and_run.sh --verify
 ```
 
-构建产物在：
+脚本默认把构建产物放在：
 
 ```text
-DerivedData/Build/Products/Debug/Rmitting.app
+/tmp/Rmitting-DerivedData/Build/Products/Debug/Rmitting.app
 ```
 
 开发时直接启动：
@@ -63,7 +63,7 @@ swift test
 执行 Xcode 测试：
 
 ```bash
-xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath DerivedData test
+xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath /tmp/Rmitting-DerivedData test
 ```
 
 隔离构建目录：
@@ -82,7 +82,7 @@ RMITTING_DERIVED_DATA=/tmp/Rmitting-DerivedData ./script/build_and_run.sh --veri
 
 ## 权限
 
-Rmitting 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级和截止时间。
+Rmitting 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级、截止时间和位置。
 
 授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 Rmitting 的提醒事项权限。授权改完后可点“重新检测权限”，不需要重启应用。
 
@@ -95,6 +95,7 @@ Apple Reminders 保存：
 - 备注
 - 优先级
 - 截止时间
+- 位置
 - 所属系统 Reminders 列表
 
 本机配置保存：
@@ -120,6 +121,7 @@ Xcode Debug 构建使用 “Sign to Run Locally” 本机签名，适合本机�
 ## 已知限制
 
 - 会读取所有可写的系统 Reminders 列表；在 Rmitting 的本机清单里新建项目时，默认写入系统 Reminders 的 `Rmitting` 列表。
-- 搜索是当前视图内搜索，不是全库全字段搜索。
+- 搜索是当前视图内搜索，会匹配标题、备注、位置和系统列表名。
+- 新建待办里的标签会写入备注；EventKit 当前没有公开的 Reminders 标签字段。
 - 最近删除只保证覆盖 Rmitting 内删除的项目；其他设备或系统 Reminders 里删除的项目会从同步结果中移除。
 - 目前没有菜单栏常驻模式，也不跨所有 Space 显示。

@@ -295,6 +295,11 @@ private struct TodoMetadataLine: View {
             parts.append(dueDate.formatted(date: .abbreviated, time: .shortened))
         }
 
+        if let location = item.location?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !location.isEmpty {
+            parts.append(location)
+        }
+
         if item.priority > 0 {
             parts.append(priorityLabel)
         }
@@ -335,6 +340,7 @@ private struct TodoDetailsSheet: View {
     @State private var priority = 0
     @State private var hasDueDate = false
     @State private var dueDate = Date()
+    @State private var location = ""
     @State private var saveErrorMessage: String?
     @State private var isSaving = false
 
@@ -365,6 +371,8 @@ private struct TodoDetailsSheet: View {
                         displayedComponents: [.date, .hourAndMinute]
                     )
                 }
+
+                TextField("位置", text: $location)
             }
 
             Section("备注") {
@@ -412,6 +420,8 @@ private struct TodoDetailsSheet: View {
             hasDueDate = false
             dueDate = Date()
         }
+
+        location = item.location ?? ""
     }
 
     private func save() {
@@ -427,7 +437,8 @@ private struct TodoDetailsSheet: View {
                 id: item.id,
                 notes: notes,
                 priority: priority,
-                dueDate: selectedDueDate
+                dueDate: selectedDueDate,
+                location: location
             )
 
             isSaving = false

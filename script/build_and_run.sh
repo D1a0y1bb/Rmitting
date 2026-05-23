@@ -8,7 +8,7 @@ SCHEME="Rmitting"
 CONFIGURATION="${RMITTING_CONFIGURATION:-Debug}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DERIVED_DATA_PATH="${RMITTING_DERIVED_DATA:-$ROOT_DIR/DerivedData}"
+DERIVED_DATA_PATH="${RMITTING_DERIVED_DATA:-/tmp/Rmitting-DerivedData}"
 APP_BUNDLE="$DERIVED_DATA_PATH/Build/Products/$CONFIGURATION/$APP_NAME.app"
 APP_BINARY="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
@@ -29,7 +29,7 @@ stop_existing_app() {
   while IFS= read -r pid; do
     local args
     args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-    if [[ "$args" == "$APP_BINARY"* || "$args" == *"/$APP_NAME.app/Contents/MacOS/$APP_NAME"* ]]; then
+    if [[ "$args" == "$APP_BINARY"* ]]; then
       kill "$pid" >/dev/null 2>&1 || true
     fi
   done < <(pgrep -x "$APP_NAME" || true)

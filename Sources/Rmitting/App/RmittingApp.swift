@@ -32,7 +32,7 @@ struct RmittingApp: App {
                     Task { await model.addTodoOrFocusComposer() }
                 }
                 .keyboardShortcut("n", modifiers: [.command])
-                .disabled(!model.accessState.allowsReadWrite)
+                .disabled(!model.canStartTodoCreationInCurrentContext)
             }
 
             CommandMenu("待办") {

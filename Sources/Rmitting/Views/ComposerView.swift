@@ -69,7 +69,7 @@ private struct ReminderComposerInput: View {
                         .lineLimit(1...3)
                         .focused($focusedField, equals: .notes)
 
-                    TextField("添加标签", text: $tags)
+                    TextField("备注标签", text: $tags)
                         .textFieldStyle(.plain)
                         .focused($focusedField, equals: .tags)
 
@@ -95,18 +95,19 @@ private struct ReminderComposerInput: View {
                     }
 
                     HStack(spacing: 8) {
-                        Label("添加位置", systemImage: "location.fill")
+                        Label("位置", systemImage: "location.fill")
                             .foregroundStyle(.secondary)
 
-                        TextField("添加位置", text: $location)
+                        TextField("输入位置", text: $location)
                             .textFieldStyle(.plain)
                             .focused($focusedField, equals: .location)
+                            .accessibilityLabel("位置")
                     }
 
                     Button {
                         isFlagged.toggle()
                     } label: {
-                        Label("旗帜标记", systemImage: isFlagged ? "flag.fill" : "flag")
+                        Label("高优先级", systemImage: isFlagged ? "flag.fill" : "flag")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -157,7 +158,6 @@ private struct ReminderComposerInput: View {
         var parts: [String] = []
         let trimmedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTags = tags.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if !trimmedNotes.isEmpty {
             parts.append(trimmedNotes)
@@ -167,11 +167,12 @@ private struct ReminderComposerInput: View {
             parts.append("标签：\(trimmedTags)")
         }
 
-        if !trimmedLocation.isEmpty {
-            parts.append("位置：\(trimmedLocation)")
-        }
-
         return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
+
+    private var normalizedLocation: String? {
+        let trimmedLocation = location.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedLocation.isEmpty ? nil : trimmedLocation
     }
 
     private func save() async {
@@ -180,7 +181,8 @@ private struct ReminderComposerInput: View {
             sectionID: sectionID,
             notes: composedNotes,
             priority: isFlagged ? 1 : 0,
-            dueDate: hasDueDate ? dueDate : nil
+            dueDate: hasDueDate ? dueDate : nil,
+            location: normalizedLocation
         )
 
         if didSave {
