@@ -43,7 +43,6 @@ struct WindowHost: NSViewRepresentable {
         private var didRestoreFrame = false
         private var isRestoringFrame = false
         private var lastReportedFrame: WindowFrame?
-        private var chromeRefreshTask: Task<Void, Never>?
         private let minimumSize = NSSize(width: 720, height: 520)
         private let frameSaveDelay: TimeInterval = 0.25
 
@@ -58,7 +57,6 @@ struct WindowHost: NSViewRepresentable {
         }
 
         deinit {
-            chromeRefreshTask?.cancel()
             NSObject.cancelPreviousPerformRequests(withTarget: self)
         }
 
@@ -76,7 +74,6 @@ struct WindowHost: NSViewRepresentable {
             }
 
             applyWindowChrome()
-            scheduleWindowChromeRefresh()
             restoreFrameIfNeeded()
             applyWindowState()
         }
@@ -88,17 +85,6 @@ struct WindowHost: NSViewRepresentable {
             window.titleVisibility = .visible
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .automatic
-        }
-
-        private func scheduleWindowChromeRefresh() {
-            chromeRefreshTask?.cancel()
-            chromeRefreshTask = Task { @MainActor [weak self] in
-                for delay in [80_000_000, 260_000_000, 700_000_000] {
-                    try? await Task.sleep(nanoseconds: UInt64(delay))
-                    guard !Task.isCancelled else { return }
-                    self?.applyWindowChrome()
-                }
-            }
         }
 
         func applyWindowState() {

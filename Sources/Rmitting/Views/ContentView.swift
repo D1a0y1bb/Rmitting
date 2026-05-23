@@ -114,6 +114,8 @@ struct ContentView: View {
                 .help("置顶")
             }
         }
+        .toolbar(removing: .title)
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .safeAreaInset(edge: .top) {
             if let errorMessage = model.errorMessage {
                 ErrorBanner(message: errorMessage) {
