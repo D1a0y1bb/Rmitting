@@ -27,8 +27,8 @@ struct DetailView: View {
 
                         detailContent(emptyStateHeight: emptyStateHeight(in: geometry.size.height))
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 20)
+                    .padding(.horizontal, DetailLayout.contentHorizontalPadding)
+                    .padding(.top, DetailLayout.headerTopPadding)
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -324,8 +324,12 @@ private struct DetailTopHeader: View {
                 .monospacedDigit()
                 .lineLimit(1)
         }
-        .padding(.top, 2)
     }
+}
+
+private enum DetailLayout {
+    static let contentHorizontalPadding: CGFloat = 20
+    static let headerTopPadding: CGFloat = 0
 }
 
 private struct CenteredEmptyState: View {

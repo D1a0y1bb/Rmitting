@@ -14,7 +14,7 @@ struct TodoRowView: View {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
-            .padding(.top, 1)
+            .padding(.top, ReminderRowMetrics.controlTopInset)
 
             VStack(alignment: .leading, spacing: 2) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)
@@ -38,11 +38,18 @@ struct TodoRowView: View {
             Button {
                 detailsItem = item
             } label: {
-                Label("详情", systemImage: "info.circle")
+                Image(systemName: "info.circle")
+                    .font(.system(size: ReminderRowMetrics.infoIconSize, weight: .regular))
+                    .frame(
+                        width: ReminderRowMetrics.controlSize,
+                        height: ReminderRowMetrics.controlSize,
+                        alignment: .center
+                    )
+                    .contentShape(Circle())
             }
-            .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.blue)
+            .padding(.top, ReminderRowMetrics.controlTopInset)
             .help("详情")
             .popover(item: $detailsItem, attachmentAnchor: .point(.trailing), arrowEdge: .trailing) { detailsItem in
                 TodoDetailsPopover(item: detailsItem)
@@ -182,11 +189,11 @@ private struct CompletionButton: View {
             ZStack {
                 Circle()
                     .fill(Color.clear)
-                    .frame(width: ReminderRowMetrics.completionSize, height: ReminderRowMetrics.completionSize)
+                    .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
 
                 Circle()
                     .strokeBorder(completionStroke, lineWidth: isCompleted ? 2 : 1.6)
-                    .frame(width: ReminderRowMetrics.completionSize, height: ReminderRowMetrics.completionSize)
+                    .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
 
                 if isCompleted {
                     Circle()
@@ -208,8 +215,10 @@ private struct CompletionButton: View {
 }
 
 private enum ReminderRowMetrics {
-    static let completionSize: CGFloat = 20
+    static let controlSize: CGFloat = 20
+    static let controlTopInset: CGFloat = 3
     static let completedDotSize: CGFloat = 12
+    static let infoIconSize: CGFloat = 20
     static let textSpacing: CGFloat = 12
 }
 
