@@ -69,6 +69,7 @@ struct WindowHost: NSViewRepresentable {
                 window.identifier = NSUserInterfaceItemIdentifier(AppIdentity.windowIdentifier)
                 window.title = AppIdentity.displayName
                 window.titleVisibility = .visible
+                window.titlebarSeparatorStyle = .none
                 window.toolbarStyle = .automatic
                 window.isReleasedWhenClosed = false
                 window.tabbingMode = .disallowed
