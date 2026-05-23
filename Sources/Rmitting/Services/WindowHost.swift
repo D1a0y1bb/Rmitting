@@ -71,9 +71,9 @@ struct WindowHost: NSViewRepresentable {
                 window.tabbingMode = .disallowed
                 window.minSize = minimumSize
                 window.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+                applyWindowChrome()
             }
 
-            applyWindowChrome()
             restoreFrameIfNeeded()
             applyWindowState()
         }
@@ -82,7 +82,6 @@ struct WindowHost: NSViewRepresentable {
             guard let window else { return }
 
             window.title = AppIdentity.displayName
-            window.titleVisibility = .visible
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .automatic
         }
