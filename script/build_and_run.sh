@@ -26,10 +26,13 @@ case "$MODE" in
 esac
 
 stop_existing_app() {
+  local resolved_binary
+  resolved_binary="$(realpath "$APP_BINARY" 2>/dev/null || printf '%s' "$APP_BINARY")"
+
   while IFS= read -r pid; do
     local args
     args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-    if [[ "$args" == "$APP_BINARY"* ]]; then
+    if [[ "$args" == "$APP_BINARY"* || "$args" == "$resolved_binary"* || "$args" == *"/$APP_NAME.app/Contents/MacOS/$APP_NAME"* ]]; then
       kill "$pid" >/dev/null 2>&1 || true
     fi
   done < <(pgrep -x "$APP_NAME" || true)
