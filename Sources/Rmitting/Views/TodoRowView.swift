@@ -51,7 +51,7 @@ struct TodoRowView: View {
                     .onTapGesture {
                         onSelect()
                     }
-                    .offset(y: ReminderRowMetrics.textVisualOffset)
+                    .offset(y: ReminderRowMetrics.titleVisualOffset)
             }
             .frame(minHeight: ReminderRowMetrics.controlSize, alignment: .center)
 
@@ -85,8 +85,18 @@ struct TodoRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             if isSelected {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(Color.primary.opacity(ReminderRowMetrics.selectionOpacity))
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.primary.opacity(ReminderRowMetrics.selectionLeadingOpacity),
+                                Color.primary.opacity(ReminderRowMetrics.selectionTrailingOpacity)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .padding(.horizontal, -ReminderRowMetrics.selectionHorizontalBleed)
             }
         }
         .contentShape(Rectangle())
@@ -254,10 +264,12 @@ private enum ReminderRowMetrics {
     static let infoHitSize: CGFloat = 24
     static let infoTrailingInset: CGFloat = 4
     static let textSpacing: CGFloat = 10
-    static let textVisualOffset: CGFloat = 1
+    static let titleVisualOffset: CGFloat = 2
     static let rowVerticalPadding: CGFloat = 2
     static let rowMinHeight: CGFloat = 28
-    static let selectionOpacity: Double = 0.065
+    static let selectionHorizontalBleed: CGFloat = 20
+    static let selectionLeadingOpacity: Double = 0.14
+    static let selectionTrailingOpacity: Double = 0.08
 }
 
 struct DeletedTodoRowView: View {

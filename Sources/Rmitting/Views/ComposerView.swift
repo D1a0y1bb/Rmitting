@@ -33,47 +33,37 @@ private struct ReminderComposerInput: View {
     @FocusState private var focusedField: ComposerField?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 12) {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: ComposerMetrics.textSpacing) {
                 Circle()
                     .stroke(.tertiary, lineWidth: 1.4)
-                    .frame(width: 19, height: 19)
-                    .padding(.top, 3)
+                    .frame(width: ComposerMetrics.controlSize, height: ComposerMetrics.controlSize)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    TextField("新建提醒事项", text: $title, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .font(.body.weight(.medium))
-                        .lineLimit(1...4)
-                        .focused($focusedField, equals: .title)
-                        .disabled(!model.canAddTodoInCurrentScope)
-                        .onSubmit {
-                            Task { await save() }
-                        }
-
-                    Button {
+                TextField("新建提醒事项", text: $title, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1...4)
+                    .focused($focusedField, equals: .title)
+                    .disabled(!model.canAddTodoInCurrentScope)
+                    .onSubmit {
                         Task { await save() }
-                    } label: {
-                        Label("添加", systemImage: "plus")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .disabled(!canSubmit)
-                }
+                    .offset(y: ComposerMetrics.titleVisualOffset)
+                    .frame(minHeight: ComposerMetrics.controlSize, alignment: .center)
             }
 
             if shouldShowDetails {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 9) {
                     TextField("备注", text: $notes, axis: .vertical)
                         .textFieldStyle(.plain)
                         .lineLimit(1...3)
                         .focused($focusedField, equals: .notes)
 
-                    TextField("备注标签", text: $tags)
+                    TextField("添加标签", text: $tags)
                         .textFieldStyle(.plain)
                         .focused($focusedField, equals: .tags)
 
-                    HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Button {
                             hasDueDate.toggle()
                         } label: {
@@ -94,11 +84,11 @@ private struct ReminderComposerInput: View {
                         }
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 9) {
                         Label("位置", systemImage: "location.fill")
                             .foregroundStyle(.secondary)
 
-                        TextField("输入位置", text: $location)
+                        TextField("添加位置", text: $location)
                             .textFieldStyle(.plain)
                             .focused($focusedField, equals: .location)
                             .accessibilityLabel("位置")
@@ -113,11 +103,11 @@ private struct ReminderComposerInput: View {
                     .controlSize(.small)
                     .foregroundStyle(isFlagged ? .red : .secondary)
                 }
-                .padding(.leading, 31)
+                .padding(.leading, ComposerMetrics.detailsLeadingPadding)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, ComposerMetrics.verticalPadding)
         .listRowSeparator(.hidden)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -147,11 +137,6 @@ private struct ReminderComposerInput: View {
 
     private var dueDateTitle: String {
         hasDueDate ? dueDate.formatted(date: .abbreviated, time: .shortened) : "添加日期"
-    }
-
-    private var canSubmit: Bool {
-        model.canAddTodoInCurrentScope &&
-            !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var composedNotes: String? {
@@ -196,6 +181,14 @@ private struct ReminderComposerInput: View {
             isExpanded = false
         }
     }
+}
+
+private enum ComposerMetrics {
+    static let controlSize: CGFloat = 17
+    static let textSpacing: CGFloat = 10
+    static let titleVisualOffset: CGFloat = 2
+    static let detailsLeadingPadding: CGFloat = 27
+    static let verticalPadding: CGFloat = 4
 }
 
 private enum ComposerField: Hashable {
