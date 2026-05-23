@@ -10,11 +10,11 @@ struct TodoRowView: View {
     @FocusState private var isEditing: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: ReminderRowMetrics.textSpacing) {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
-            .padding(.top, 2)
+            .padding(.top, 1)
 
             VStack(alignment: .leading, spacing: 2) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)
@@ -181,17 +181,17 @@ private struct CompletionButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(isCompleted ? Color.blue : Color.clear)
-                    .frame(width: 17, height: 17)
+                    .fill(Color.clear)
+                    .frame(width: ReminderRowMetrics.completionSize, height: ReminderRowMetrics.completionSize)
 
                 Circle()
-                    .stroke(isCompleted ? Color.blue : Color.secondary.opacity(0.42), lineWidth: 1.5)
-                    .frame(width: 17, height: 17)
+                    .strokeBorder(completionStroke, lineWidth: isCompleted ? 2 : 1.6)
+                    .frame(width: ReminderRowMetrics.completionSize, height: ReminderRowMetrics.completionSize)
 
                 if isCompleted {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
+                    Circle()
+                        .fill(Color.blue)
+                        .frame(width: ReminderRowMetrics.completedDotSize, height: ReminderRowMetrics.completedDotSize)
                 }
             }
             .contentShape(Circle())
@@ -201,6 +201,16 @@ private struct CompletionButton: View {
         .accessibilityValue(Text(isCompleted ? "已完成" : "未完成"))
         .accessibilityHint(Text(isCompleted ? "标记为未完成" : "标记为完成"))
     }
+
+    private var completionStroke: Color {
+        isCompleted ? .blue : Color.secondary.opacity(0.38)
+    }
+}
+
+private enum ReminderRowMetrics {
+    static let completionSize: CGFloat = 20
+    static let completedDotSize: CGFloat = 12
+    static let textSpacing: CGFloat = 12
 }
 
 struct DeletedTodoRowView: View {
