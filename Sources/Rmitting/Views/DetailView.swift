@@ -4,6 +4,7 @@ struct DetailView: View {
     @Environment(TodoViewModel.self) private var model
     @Binding var searchText: String
     @State private var collapsedSectionIDs: Set<String> = []
+    @State private var selectedTodoID: String?
 
     var body: some View {
         @Bindable var model = model
@@ -84,7 +85,11 @@ struct DetailView: View {
                     if canReorder {
                         reorderableRow(item)
                     } else {
-                        TodoRowView(item: item)
+                        TodoRowView(
+                            item: item,
+                            isSelected: selectedTodoID == item.id,
+                            onSelect: { selectedTodoID = item.id }
+                        )
                     }
                 }
             }
@@ -288,12 +293,20 @@ struct DetailView: View {
         if canReorder {
             reorderableRow(item)
         } else {
-            TodoRowView(item: item)
+            TodoRowView(
+                item: item,
+                isSelected: selectedTodoID == item.id,
+                onSelect: { selectedTodoID = item.id }
+            )
         }
     }
 
     private func reorderableRow(_ item: TodoItem) -> some View {
-        TodoRowView(item: item)
+        TodoRowView(
+            item: item,
+            isSelected: selectedTodoID == item.id,
+            onSelect: { selectedTodoID = item.id }
+        )
             .draggable(item.id)
             .dropDestination(for: String.self) { draggedIDs, _ in
                 guard let draggedID = draggedIDs.first else { return false }
@@ -329,7 +342,7 @@ private struct DetailTopHeader: View {
 
 private enum DetailLayout {
     static let contentHorizontalPadding: CGFloat = 20
-    static let headerTopPadding: CGFloat = 0
+    static let headerTopPadding: CGFloat = 36
 }
 
 private struct CenteredEmptyState: View {

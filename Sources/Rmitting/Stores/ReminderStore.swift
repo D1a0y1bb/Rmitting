@@ -236,11 +236,23 @@ final class ReminderStore {
 
     private func requestFullAccess() async -> ReminderAccessState {
         await withCheckedContinuation { continuation in
+            let resumeBox = ReminderAccessResumeBox(continuation)
+
             requestFullAccessToReminders { granted, error in
                 if let error {
-                    continuation.resume(returning: .failed(error.localizedDescription))
+                    resumeBox.resume(.failed(error.localizedDescription))
                 } else {
-                    continuation.resume(returning: granted ? .granted : .denied)
+                    resumeBox.resume(granted ? .granted : .denied)
+                }
+            }
+
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard let self else { return }
+
+                let currentState = currentAuthorizationState()
+                if currentState != .unknown {
+                    resumeBox.resume(currentState)
                 }
             }
         }
@@ -438,6 +450,25 @@ final class ReminderStore {
             reminderListIdentifier: reminder.calendar.calendarIdentifier,
             reminderListTitle: reminder.calendar.title
         )
+    }
+}
+
+private final class ReminderAccessResumeBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var didResume = false
+    private let continuation: CheckedContinuation<ReminderAccessState, Never>
+
+    init(_ continuation: CheckedContinuation<ReminderAccessState, Never>) {
+        self.continuation = continuation
+    }
+
+    func resume(_ state: ReminderAccessState) {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard !didResume else { return }
+        didResume = true
+        continuation.resume(returning: state)
     }
 }
 

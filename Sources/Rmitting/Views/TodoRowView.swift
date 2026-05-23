@@ -3,15 +3,29 @@ import SwiftUI
 struct TodoRowView: View {
     @Environment(TodoViewModel.self) private var model
     let item: TodoItem
+    let isSelected: Bool
+    let onSelect: () -> Void
 
     @State private var draftTitle = ""
     @State private var detailsItem: TodoItem?
     @State private var isConfirmingDeletion = false
+    @State private var isHovering = false
     @FocusState private var isEditing: Bool
+
+    init(
+        item: TodoItem,
+        isSelected: Bool = false,
+        onSelect: @escaping () -> Void = {}
+    ) {
+        self.item = item
+        self.isSelected = isSelected
+        self.onSelect = onSelect
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: ReminderRowMetrics.textSpacing) {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
+                onSelect()
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
             .padding(.top, ReminderRowMetrics.controlTopInset)
@@ -27,15 +41,24 @@ struct TodoRowView: View {
                         commitTitle()
                     }
                     .onChange(of: isEditing) { _, editing in
+                        if editing {
+                            onSelect()
+                        }
+
                         if !editing {
                             commitTitle()
                         }
                     }
+                    .onTapGesture {
+                        onSelect()
+                    }
             }
+            .padding(.top, ReminderRowMetrics.textTopInset)
 
             Spacer(minLength: 8)
 
             Button {
+                onSelect()
                 detailsItem = item
             } label: {
                 Image(systemName: "info.circle")
@@ -49,14 +72,30 @@ struct TodoRowView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.blue)
+            .opacity(shouldShowDetailsButton ? 1 : 0)
+            .allowsHitTesting(true)
             .padding(.top, ReminderRowMetrics.controlTopInset)
             .help("详情")
             .popover(item: $detailsItem, attachmentAnchor: .point(.trailing), arrowEdge: .trailing) { detailsItem in
                 TodoDetailsPopover(item: detailsItem)
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, ReminderRowMetrics.rowVerticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+            }
+        }
+        .contentShape(Rectangle())
         .listRowSeparator(.hidden)
+        .onTapGesture {
+            onSelect()
+        }
+        .onHover { hovering in
+            isHovering = hovering
+        }
         .contextMenu {
             Button {
                 detailsItem = item
@@ -177,6 +216,10 @@ struct TodoRowView: View {
     private var systemReminderListMenuItems: [SystemReminderListMenuItem] {
         model.reminderLists.compactMap(SystemReminderListMenuItem.init)
     }
+
+    private var shouldShowDetailsButton: Bool {
+        isSelected || isHovering || detailsItem != nil
+    }
 }
 
 private struct CompletionButton: View {
@@ -186,21 +229,11 @@ private struct CompletionButton: View {
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(Color.clear)
-                    .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
-
-                Circle()
-                    .strokeBorder(completionStroke, lineWidth: isCompleted ? 2 : 1.6)
-                    .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
-
-                if isCompleted {
-                    Circle()
-                        .fill(Color.blue)
-                        .frame(width: ReminderRowMetrics.completedDotSize, height: ReminderRowMetrics.completedDotSize)
-                }
-            }
+            Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
+                .symbolRenderingMode(isCompleted ? .palette : .monochrome)
+                .foregroundStyle(isCompleted ? Color.white : uncheckedStroke, .blue)
+                .font(.system(size: ReminderRowMetrics.controlSize, weight: .regular))
+                .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -209,17 +242,18 @@ private struct CompletionButton: View {
         .accessibilityHint(Text(isCompleted ? "标记为未完成" : "标记为完成"))
     }
 
-    private var completionStroke: Color {
-        isCompleted ? .blue : Color.secondary.opacity(0.38)
+    private var uncheckedStroke: Color {
+        Color.secondary.opacity(0.38)
     }
 }
 
 private enum ReminderRowMetrics {
-    static let controlSize: CGFloat = 20
+    static let controlSize: CGFloat = 17
     static let controlTopInset: CGFloat = 3
-    static let completedDotSize: CGFloat = 12
-    static let infoIconSize: CGFloat = 20
-    static let textSpacing: CGFloat = 12
+    static let infoIconSize: CGFloat = 17
+    static let textSpacing: CGFloat = 11
+    static let textTopInset: CGFloat = 2
+    static let rowVerticalPadding: CGFloat = 3
 }
 
 struct DeletedTodoRowView: View {
