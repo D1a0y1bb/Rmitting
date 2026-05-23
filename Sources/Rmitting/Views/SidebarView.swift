@@ -154,6 +154,7 @@ struct AddGroupPopover: View {
                 Spacer()
 
                 Button("取消") {
+                    model.newGroupName = ""
                     isPresented = false
                 }
 
@@ -168,6 +169,11 @@ struct AddGroupPopover: View {
         .frame(width: 260)
         .onAppear {
             focused = true
+        }
+        .onDisappear {
+            if !isPresented {
+                model.newGroupName = ""
+            }
         }
     }
 

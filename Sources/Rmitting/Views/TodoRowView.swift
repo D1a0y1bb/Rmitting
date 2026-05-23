@@ -19,10 +19,12 @@ struct TodoRowView: View {
                     }
                 )
             ) {
-                EmptyView()
+                Text(item.title)
             }
             .toggleStyle(.checkbox)
             .labelsHidden()
+            .accessibilityLabel(Text(item.title))
+            .accessibilityValue(Text(item.isCompleted ? "已完成" : "未完成"))
 
             VStack(alignment: .leading, spacing: 3) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)

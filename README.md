@@ -1,6 +1,6 @@
 # Rmitting
 
-Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminders 作为真实待办数据源，本机 JSON 只保存 Rmitting 自己的分组、分区、排序、归档、最近删除、窗口位置和置顶状态。
+Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminders 作为真实待办数据源，本机 JSON 保存 Rmitting 自己的分组、分区、排序、归档、最近删除、窗口位置、置顶状态和应用偏好。
 
 ## 功能
 
@@ -52,11 +52,17 @@ swift test
 SWIFT_BUILD_SCRATCH=/tmp/Rmitting-build ./script/build_and_run.sh --verify
 ```
 
+只生成并校验 `.app`，不启动应用：
+
+```bash
+./script/build_and_run.sh --package
+```
+
 ## 权限
 
 Rmitting 需要 Reminders 完整访问权限，用于读取现有提醒事项列表，并读写待办、备注、优先级和截止时间。
 
-授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 Rmitting 的提醒事项权限。
+授权状态由 macOS 管理。已授权后再次启动会直接进入应用；如果拒绝了权限，可以在应用里的授权提示或 Settings 里点“打开系统设置”，然后在 macOS 系统设置里重新开启 Rmitting 的提醒事项权限。授权改完后可点“重新检测权限”，不需要重启应用。
 
 ## 数据边界
 
@@ -78,6 +84,8 @@ Apple Reminders 保存：
 - 窗口大小位置
 - 置顶状态
 - Rmitting 默认写入列表标识
+- 显示已完成等应用偏好
+- 兼容旧版本 metadata 的提醒/采购偏好字段
 
 Rmitting 不把应用内分组和分区写进 Reminders 备注，避免污染系统提醒事项内容。
 

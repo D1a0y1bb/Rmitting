@@ -17,6 +17,13 @@ struct AccessStateView: View {
                 .disabled(model.accessState == .requesting)
             }
 
+            if shouldOfferRefreshButton {
+                Button("重新检测权限") {
+                    Task { await model.refreshAccessState() }
+                }
+                .disabled(model.accessState == .requesting)
+            }
+
             if shouldOfferSystemSettings {
                 Button("打开系统设置") {
                     SystemSettings.openRemindersPrivacy()
@@ -69,6 +76,15 @@ struct AccessStateView: View {
 
     private var requestButtonTitle: String {
         model.accessState == .requesting ? "正在请求" : "允许访问"
+    }
+
+    private var shouldOfferRefreshButton: Bool {
+        switch model.accessState {
+        case .denied, .restricted, .writeOnly, .failed:
+            true
+        case .unknown, .requesting, .granted:
+            false
+        }
     }
 
     private var shouldOfferSystemSettings: Bool {

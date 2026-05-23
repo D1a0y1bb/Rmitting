@@ -28,19 +28,34 @@ protocol ReminderStoring: AnyObject {
 
 @MainActor
 final class ReminderStore {
-    private let eventStore = EKEventStore()
+    private let eventStore: EKEventStore
+    private let authorizationStatusProvider: () -> EKAuthorizationStatus
+    private let requestFullAccessToReminders: (@escaping @Sendable (Bool, Error?) -> Void) -> Void
     private let defaultCalendarName = AppIdentity.defaultReminderListName
     private var configuredCalendarIdentifier: String?
     private var cachedCalendarIdentifier: String?
 
-    init(calendarIdentifier: String? = nil) {
+    init(
+        calendarIdentifier: String? = nil,
+        eventStore: EKEventStore = EKEventStore(),
+        authorizationStatus: @escaping () -> EKAuthorizationStatus = {
+            EKEventStore.authorizationStatus(for: .reminder)
+        },
+        requestFullAccessToReminders: ((@escaping @Sendable (Bool, Error?) -> Void) -> Void)? = nil
+    ) {
+        self.eventStore = eventStore
+        self.authorizationStatusProvider = authorizationStatus
+        self.requestFullAccessToReminders = requestFullAccessToReminders ?? { completion in
+            eventStore.requestFullAccessToReminders(completion: completion)
+        }
+
         let normalizedIdentifier = Self.normalizedCalendarIdentifier(calendarIdentifier)
         self.configuredCalendarIdentifier = normalizedIdentifier
         self.cachedCalendarIdentifier = normalizedIdentifier
     }
 
     func requestAccess() async -> ReminderAccessState {
-        switch Self.authorizationState() {
+        switch authorizationState() {
         case .notDetermined:
             return await requestFullAccess()
         case .fullAccess:
@@ -58,11 +73,11 @@ final class ReminderStore {
     }
 
     func currentAuthorizationState() -> ReminderAccessState {
-        Self.reminderAccessState(from: Self.authorizationState())
+        Self.reminderAccessState(from: authorizationState())
     }
 
-    nonisolated private static func authorizationState() -> EKAuthorizationStatus {
-        EKEventStore.authorizationStatus(for: .reminder)
+    private func authorizationState() -> EKAuthorizationStatus {
+        authorizationStatusProvider()
     }
 
     nonisolated private static func reminderAccessState(from authorizationStatus: EKAuthorizationStatus) -> ReminderAccessState {
@@ -209,18 +224,12 @@ final class ReminderStore {
 
     private func requestFullAccess() async -> ReminderAccessState {
         await withCheckedContinuation { continuation in
-            let completion = ReminderAccessRequestCompletion(continuation: continuation)
-
-            eventStore.requestFullAccessToReminders { granted, error in
+            requestFullAccessToReminders { granted, error in
                 if let error {
-                    completion.resume(.failed(error.localizedDescription))
+                    continuation.resume(returning: .failed(error.localizedDescription))
                 } else {
-                    completion.resume(granted ? .granted : .denied)
+                    continuation.resume(returning: granted ? .granted : .denied)
                 }
-            }
-
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                completion.resume(Self.reminderAccessState(from: Self.authorizationState()))
             }
         }
     }
@@ -439,24 +448,5 @@ enum ReminderStoreError: LocalizedError {
         case .invalidPriority:
             "提醒事项优先级只能是 0 到 9"
         }
-    }
-}
-
-private final class ReminderAccessRequestCompletion: @unchecked Sendable {
-    private let lock = NSLock()
-    private var didResume = false
-    private let continuation: CheckedContinuation<ReminderAccessState, Never>
-
-    init(continuation: CheckedContinuation<ReminderAccessState, Never>) {
-        self.continuation = continuation
-    }
-
-    func resume(_ state: ReminderAccessState) {
-        lock.lock()
-        defer { lock.unlock() }
-
-        guard !didResume else { return }
-        didResume = true
-        continuation.resume(returning: state)
     }
 }

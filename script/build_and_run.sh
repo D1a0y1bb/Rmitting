@@ -20,7 +20,7 @@ APP_ICON_SOURCE="$ROOT_DIR/Resources/AppIcon.icns"
 APP_ICON_NAME="AppIcon"
 
 usage() {
-  echo "usage: $0 [run|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify]" >&2
+  echo "usage: $0 [run|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify|--package|package]" >&2
 }
 
 validate_version_values() {
@@ -36,7 +36,7 @@ validate_version_values() {
 }
 
 case "$MODE" in
-  run|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify)
+  run|--debug|debug|--logs|logs|--telemetry|telemetry|--verify|verify|--package|package)
     ;;
   *)
     usage
@@ -56,7 +56,9 @@ stop_existing_app() {
   done < <(pgrep -x "$APP_NAME" || true)
 }
 
-stop_existing_app
+if [[ "$MODE" != "--package" && "$MODE" != "package" ]]; then
+  stop_existing_app
+fi
 
 swift_build() {
   if [[ -n "${SWIFT_BUILD_SCRATCH:-}" ]]; then
@@ -163,5 +165,7 @@ case "$MODE" in
   --verify|verify)
     open_app
     verify_launched_bundle
+    ;;
+  --package|package)
     ;;
 esac

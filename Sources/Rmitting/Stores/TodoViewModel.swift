@@ -292,6 +292,20 @@ final class TodoViewModel {
         }
     }
 
+    func refreshAccessState() async {
+        errorMessage = nil
+        let previousState = accessState
+        let state = reminderStore.currentAuthorizationState()
+        accessState = state
+
+        if state.allowsReadWrite {
+            loadReminderLists()
+            await refresh()
+        } else if previousState.allowsReadWrite {
+            items = []
+        }
+    }
+
     func refresh() async {
         guard accessState.allowsReadWrite else { return }
 
@@ -344,6 +358,10 @@ final class TodoViewModel {
         }
 
         errorMessage = nil
+        let previousItems = items
+        let previousItemMetadata = itemMetadata
+        let previousArchivedReminderIDs = archivedReminderIDs
+        var createdReminderID: String?
 
         do {
             let reminderListIdentifier = destinationReminderListIdentifierForNewTodo()
@@ -356,6 +374,7 @@ final class TodoViewModel {
                 dueDate: nil,
                 calendarIdentifier: reminderListIdentifier
             )
+            createdReminderID = snapshot.id
 
             itemMetadata[snapshot.id] = TodoItemMetadata(
                 groupID: metadataGroupID,
@@ -364,10 +383,17 @@ final class TodoViewModel {
                 externalID: snapshot.externalID
             )
             archivedReminderIDs.remove(snapshot.id)
-            persistMetadata()
+            try saveMetadata(makeMetadata())
             await refresh()
             return true
         } catch {
+            if let createdReminderID {
+                try? reminderStore.deleteReminder(id: createdReminderID)
+            }
+
+            items = previousItems
+            itemMetadata = previousItemMetadata
+            archivedReminderIDs = previousArchivedReminderIDs
             errorMessage = error.localizedDescription
             return false
         }
@@ -398,6 +424,7 @@ final class TodoViewModel {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, accessState.allowsReadWrite else { return }
 
+        let previousItems = items
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].title = trimmed
         }
@@ -406,6 +433,7 @@ final class TodoViewModel {
             try reminderStore.updateTitle(id: id, title: trimmed)
             await refresh()
         } catch {
+            items = previousItems
             errorMessage = error.localizedDescription
         }
     }
@@ -413,19 +441,26 @@ final class TodoViewModel {
     func setCompleted(id: String, isCompleted: Bool) async {
         guard accessState.allowsReadWrite else { return }
 
+        let previousItems = items
+        let previousArchivedReminderIDs = archivedReminderIDs
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].isCompleted = isCompleted
         }
 
         if !isCompleted {
             archivedReminderIDs.remove(id)
-            persistMetadata()
         }
 
         do {
+            if !isCompleted {
+                try saveMetadata(makeMetadata())
+            }
             try reminderStore.updateCompletion(id: id, isCompleted: isCompleted)
             await refresh()
         } catch {
+            items = previousItems
+            archivedReminderIDs = previousArchivedReminderIDs
+            try? saveMetadata(makeMetadata(archivedReminderIDs: previousArchivedReminderIDs))
             errorMessage = error.localizedDescription
         }
     }
@@ -434,6 +469,7 @@ final class TodoViewModel {
         guard accessState.allowsReadWrite else { return }
 
         let normalizedNotes = normalizedNotes(notes)
+        let previousItems = items
 
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].notes = normalizedNotes
@@ -443,6 +479,7 @@ final class TodoViewModel {
             try reminderStore.updateNotes(id: id, notes: normalizedNotes)
             await refresh()
         } catch {
+            items = previousItems
             errorMessage = error.localizedDescription
         }
     }
@@ -450,6 +487,7 @@ final class TodoViewModel {
     func updatePriority(id: String, priority: Int) async {
         guard accessState.allowsReadWrite else { return }
 
+        let previousItems = items
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].priority = priority
         }
@@ -458,6 +496,7 @@ final class TodoViewModel {
             try reminderStore.updatePriority(id: id, priority: priority)
             await refresh()
         } catch {
+            items = previousItems
             errorMessage = error.localizedDescription
         }
     }
@@ -465,6 +504,7 @@ final class TodoViewModel {
     func updateDueDate(id: String, dueDate: Date?) async {
         guard accessState.allowsReadWrite else { return }
 
+        let previousItems = items
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].dueDate = dueDate
         }
@@ -473,6 +513,7 @@ final class TodoViewModel {
             try reminderStore.updateDueDate(id: id, dueDate: dueDate)
             await refresh()
         } catch {
+            items = previousItems
             errorMessage = error.localizedDescription
         }
     }
@@ -482,6 +523,7 @@ final class TodoViewModel {
 
         let normalizedNotes = normalizedNotes(notes)
         let normalizedPriority = min(max(priority, 0), 9)
+        let previousItems = items
 
         if let index = items.firstIndex(where: { $0.id == id }) {
             items[index].notes = normalizedNotes
@@ -498,6 +540,7 @@ final class TodoViewModel {
             )
             await refresh()
         } catch {
+            items = previousItems
             errorMessage = error.localizedDescription
         }
     }
@@ -651,6 +694,11 @@ final class TodoViewModel {
         let preferredSectionScopeID = reminderListIdentifier.map(sectionScopeID(forReminderListID:))
         let sectionID = preferredSectionScopeID.flatMap { validSectionID(item.sectionID, in: $0) }
             ?? validSectionID(item.sectionID, in: sectionScopeID(forGroupID: groupID))
+        let previousItems = items
+        let previousItemMetadata = itemMetadata
+        let previousArchivedReminderIDs = archivedReminderIDs
+        let previousDeletedItems = deletedItems
+        var createdReminderID: String?
 
         do {
             let snapshot = try reminderStore.createReminder(
@@ -661,6 +709,7 @@ final class TodoViewModel {
                 dueDate: item.dueDate,
                 calendarIdentifier: reminderListIdentifier
             )
+            createdReminderID = snapshot.id
             itemMetadata[snapshot.id] = TodoItemMetadata(
                 groupID: groupID,
                 sectionID: sectionID,
@@ -669,9 +718,17 @@ final class TodoViewModel {
             )
             archivedReminderIDs.remove(snapshot.id)
             deletedItems.removeAll { $0.id == item.id }
-            persistMetadata()
+            try saveMetadata(makeMetadata())
             await refresh()
         } catch {
+            if let createdReminderID {
+                try? reminderStore.deleteReminder(id: createdReminderID)
+            }
+
+            items = previousItems
+            itemMetadata = previousItemMetadata
+            archivedReminderIDs = previousArchivedReminderIDs
+            deletedItems = previousDeletedItems
             errorMessage = error.localizedDescription
         }
     }
@@ -993,17 +1050,7 @@ final class TodoViewModel {
 
     private func reloadAfterEventStoreChange() async {
         guard accessState != .requesting else { return }
-
-        let previousState = accessState
-        let state = reminderStore.currentAuthorizationState()
-        accessState = state
-
-        if state.allowsReadWrite {
-            loadReminderLists()
-            await refresh()
-        } else if previousState.allowsReadWrite {
-            items = []
-        }
+        await refreshAccessState()
     }
 
     private func items(for scope: SidebarScope) -> [TodoItem] {
@@ -1074,12 +1121,7 @@ final class TodoViewModel {
         }
 
         let missingIDs = Set(itemMetadata.keys).subtracting(snapshotIDs)
-        let pruneIDs = missingIDs.intersection(reminderIDsMissingFromLastMerge)
-        for id in pruneIDs {
-            itemMetadata[id] = nil
-            archivedReminderIDs.remove(id)
-        }
-        reminderIDsMissingFromLastMerge = missingIDs.subtracting(pruneIDs)
+        reminderIDsMissingFromLastMerge = missingIDs
 
         for snapshot in snapshots {
             itemMetadata[snapshot.id]?.externalID = snapshot.externalID
