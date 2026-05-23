@@ -253,9 +253,20 @@ final class ReminderStore {
                 let currentState = currentAuthorizationState()
                 if currentState != .unknown {
                     resumeBox.resume(currentState)
+                    return
+                }
+
+                if canReadReminderCalendarsAfterPrompt() {
+                    resumeBox.resume(.granted)
+                    return
                 }
             }
         }
+    }
+
+    private func canReadReminderCalendarsAfterPrompt() -> Bool {
+        eventStore.refreshSourcesIfNecessary()
+        return !writableReminderCalendars().isEmpty
     }
 
     private func ensureReminderCalendar() throws -> EKCalendar {

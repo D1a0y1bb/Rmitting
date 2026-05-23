@@ -342,7 +342,7 @@ private struct DetailTopHeader: View {
 
 private enum DetailLayout {
     static let contentHorizontalPadding: CGFloat = 20
-    static let headerTopPadding: CGFloat = 0
+    static let headerTopPadding: CGFloat = 12
 }
 
 private struct CenteredEmptyState: View {
@@ -351,18 +351,21 @@ private struct CenteredEmptyState: View {
     let subtitle: String
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Image(systemName: systemImage)
-                .font(.system(size: 34, weight: .regular))
+                .font(.system(size: 28, weight: .regular))
                 .foregroundStyle(.tertiary)
 
-            Text(title)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.secondary)
+            VStack(spacing: 3) {
+                Text(title)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.secondary)
 
-            Text(subtitle)
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                Text(subtitle)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
