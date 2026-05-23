@@ -8,102 +8,85 @@ struct DetailView: View {
     var body: some View {
         @Bindable var model = model
 
-        Group {
-            if hasNoSearchResults {
-                CenteredEmptyState(
-                    title: "没有搜索结果",
-                    systemImage: "magnifyingglass",
-                    subtitle: "未找到“\(searchQuery)”"
-                )
-            } else if isDeletedScope && filteredDeletedItems.isEmpty {
-                CenteredEmptyState(
-                    title: "没有最近删除项目",
-                    systemImage: "trash",
-                    subtitle: "最近删除"
-                )
-            } else if shouldShowEmptyState {
-                CenteredEmptyState(
-                    title: emptyTitle,
-                    systemImage: emptySystemImage,
-                    subtitle: model.currentTitle
-                )
-            } else {
-                List {
-                    if isDeletedScope {
-                        Section {
-                            ForEach(filteredDeletedItems) { item in
-                                DeletedTodoRowView(item: item)
-                                    .listRowSeparator(.hidden)
-                                    .listRowInsets(rowInsets)
-                            }
-                        } header: {
-                            Text("\(filteredDeletedItems.count) 项")
-                        }
-                    } else {
-                        if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope && !isSearching {
-                            Section {
-                                ComposerView(newTitle: $model.newTitle)
-                                    .listRowInsets(composerInsets)
-                            }
-                        }
+        ZStack {
+            Color(nsColor: .textBackgroundColor)
+                .ignoresSafeArea()
 
-                        if model.shouldShowSectionsInCurrentScope {
-                            ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
-                                Section {
-                                    if !collapsedSectionIDs.contains(bucket.id) {
-                                        if !isSearching {
-                                            SectionComposerView(sectionID: bucket.section?.id)
-                                                .listRowInsets(composerInsets)
-                                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    DetailTopHeader(
+                        title: model.currentTitle,
+                        count: displayCount,
+                        tint: titleTint
+                    )
 
-                                        ForEach(bucket.items) { item in
-                                            sectionedRow(item)
-                                                .listRowSeparator(.hidden)
-                                                .listRowInsets(rowInsets)
-                                        }
-                                    }
-                                } header: {
-                                    sectionHeader(for: bucket, index: index)
-                                }
-                            }
-                        } else {
-                            Section {
-                                if canReorder {
-                                    ForEach(filteredItems) { item in
-                                        reorderableRow(item)
-                                            .listRowSeparator(.hidden)
-                                            .listRowInsets(rowInsets)
-                                    }
-                                    .onMove { source, destination in
-                                        model.moveVisibleItems(from: source, to: destination)
-                                    }
-                                } else {
-                                    ForEach(filteredItems) { item in
-                                        TodoRowView(item: item)
-                                            .listRowSeparator(.hidden)
-                                            .listRowInsets(rowInsets)
-                                    }
-                                }
-                            } header: {
-                                DetailSectionHeader()
-                            }
-                        }
+                    if !isDeletedScope {
+                        DetailSectionHeader(tint: titleTint)
                     }
+
+                    detailContent
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .contentMargins(.top, 12, for: .scrollContent)
+                .padding(.horizontal, 28)
+                .padding(.top, 20)
+                .padding(.bottom, 32)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .navigationTitle(model.currentTitle)
+        .navigationTitle("")
     }
 
-    private var rowInsets: EdgeInsets {
-        EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18)
-    }
+    @ViewBuilder
+    private var detailContent: some View {
+        @Bindable var model = model
 
-    private var composerInsets: EdgeInsets {
-        EdgeInsets(top: 4, leading: 18, bottom: 8, trailing: 18)
+        if hasNoSearchResults {
+            CenteredEmptyState(
+                title: "没有搜索结果",
+                systemImage: "magnifyingglass",
+                subtitle: "未找到“\(searchQuery)”"
+            )
+            .frame(minHeight: 360)
+        } else if isDeletedScope && filteredDeletedItems.isEmpty {
+            CenteredEmptyState(
+                title: "没有最近删除项目",
+                systemImage: "trash",
+                subtitle: "最近删除"
+            )
+            .frame(minHeight: 360)
+        } else if shouldShowEmptyState {
+            CenteredEmptyState(
+                title: emptyTitle,
+                systemImage: emptySystemImage,
+                subtitle: model.currentTitle
+            )
+            .frame(minHeight: 360)
+        } else if isDeletedScope {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(filteredDeletedItems) { item in
+                    DeletedTodoRowView(item: item)
+                }
+            }
+        } else if model.shouldShowSectionsInCurrentScope {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
+                    sectionBlock(for: bucket, index: index)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                if model.canAddTodoInCurrentScope && !isSearching {
+                    ComposerView(newTitle: $model.newTitle)
+                }
+
+                ForEach(filteredItems) { item in
+                    if canReorder {
+                        reorderableRow(item)
+                    } else {
+                        TodoRowView(item: item)
+                    }
+                }
+            }
+        }
     }
 
     private var isDeletedScope: Bool {
@@ -135,7 +118,6 @@ struct DetailView: View {
     private var shouldShowEmptyState: Bool {
         !isDeletedScope &&
             !isSearching &&
-            !model.shouldShowSectionsInCurrentScope &&
             filteredItems.isEmpty &&
             !model.canAddTodoInCurrentScope
     }
@@ -199,6 +181,35 @@ struct DetailView: View {
             !isSearching
     }
 
+    private var displayCount: Int {
+        isDeletedScope ? filteredDeletedItems.count : filteredItems.count
+    }
+
+    private var titleTint: Color {
+        switch model.selectedScope {
+        case .today:
+            .blue
+        case .planned:
+            .red
+        case .all:
+            .gray
+        case .flagged:
+            .orange
+        case .urgent:
+            .pink
+        case .completed:
+            .gray
+        case .archived:
+            .teal
+        case .deleted:
+            .gray
+        case .group:
+            .red
+        case .reminderList:
+            .blue
+        }
+    }
+
     private var sectionBuckets: [TodoSectionBucket] {
         guard let scopeID = model.currentSectionScopeID else { return [] }
 
@@ -237,23 +248,25 @@ struct DetailView: View {
     }
 
     @ViewBuilder
-    private func sectionHeader(for bucket: TodoSectionBucket, index: Int) -> some View {
-        if index == 0 {
-            VStack(alignment: .leading, spacing: 12) {
-                DetailSectionHeader()
-                TodoSectionHeaderView(
-                    bucket: bucket,
-                    isCollapsed: collapsedSectionIDs.contains(bucket.id),
-                    toggle: { toggleSection(bucket.id) }
-                )
-            }
-        } else {
+    private func sectionBlock(for bucket: TodoSectionBucket, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             TodoSectionHeaderView(
                 bucket: bucket,
                 isCollapsed: collapsedSectionIDs.contains(bucket.id),
                 toggle: { toggleSection(bucket.id) }
             )
+
+            if !collapsedSectionIDs.contains(bucket.id) {
+                if !isSearching {
+                    SectionComposerView(sectionID: bucket.section?.id)
+                }
+
+                ForEach(bucket.items) { item in
+                    sectionedRow(item)
+                }
+            }
         }
+        .padding(.top, index == 0 ? 0 : 4)
     }
 
     private func toggleSection(_ id: String) {
@@ -281,6 +294,31 @@ struct DetailView: View {
                 model.moveVisibleItem(id: draggedID, before: item.id)
                 return true
             }
+    }
+}
+
+private struct DetailTopHeader: View {
+    let title: String
+    let count: Int
+    let tint: Color
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 16) {
+            Text(title)
+                .font(.system(size: 36, weight: .bold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+
+            Spacer(minLength: 16)
+
+            Text("\(count)")
+                .font(.system(size: 32, weight: .bold))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .padding(.top, 2)
     }
 }
 
@@ -422,22 +460,33 @@ private struct RenameSectionSheet: View {
 
 private struct DetailSectionHeader: View {
     @Environment(TodoViewModel.self) private var model
+    let tint: Color
 
     var body: some View {
         HStack(spacing: 4) {
             Text("\(model.currentCompletedCount) 项完成")
                 .foregroundStyle(.secondary)
+
             if model.currentCompletedCount > 0 {
                 Text("·")
                     .foregroundStyle(.secondary)
+
                 Button("清除") {
                     model.archiveCompletedInSelectedGroup()
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.red)
+                .foregroundStyle(tint)
             }
+
+            Spacer()
+
+            Button(model.showCompleted ? "隐藏" : "显示") {
+                model.setShowCompleted(!model.showCompleted)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(tint)
         }
         .font(.callout)
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 }

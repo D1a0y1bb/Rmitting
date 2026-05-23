@@ -98,6 +98,22 @@ final class TodoViewModel {
         items.filter { !$0.isCompleted && !$0.isArchived }.count
     }
 
+    var todayCount: Int {
+        items.filter { isTodayItem($0) && !$0.isCompleted }.count
+    }
+
+    var plannedCount: Int {
+        items.filter { isPlannedItem($0) && !$0.isCompleted }.count
+    }
+
+    var flaggedCount: Int {
+        items.filter { isFlaggedItem($0) && !$0.isCompleted }.count
+    }
+
+    var urgentCount: Int {
+        items.filter { isUrgentItem($0) }.count
+    }
+
     var completedCount: Int {
         items.filter { $0.isCompleted && !$0.isArchived && $0.groupID == selectedGroupID }.count
     }
@@ -144,8 +160,16 @@ final class TodoViewModel {
 
     var currentTitle: String {
         switch selectedScope {
+        case .today:
+            "今天"
+        case .planned:
+            "计划"
         case .all:
             "全部"
+        case .flagged:
+            "旗标"
+        case .urgent:
+            "紧急"
         case .completed:
             "完成"
         case .archived:
@@ -179,8 +203,16 @@ final class TodoViewModel {
 
     var currentCompletedCount: Int {
         switch selectedScope {
+        case .today:
+            items.filter { isTodayItem($0) && $0.isCompleted }.count
+        case .planned:
+            items.filter { isPlannedItem($0) && $0.isCompleted }.count
         case .all:
             allCompletedCount
+        case .flagged:
+            items.filter { isFlaggedItem($0) && $0.isCompleted }.count
+        case .urgent:
+            items.filter { isUrgentItem($0) && $0.isCompleted }.count
         case .completed:
             allCompletedCount
         case .archived:
@@ -226,8 +258,16 @@ final class TodoViewModel {
     var canArchiveCompletedInCurrentScope: Bool {
         items.contains { item in
             switch selectedScope {
+            case .today:
+                isTodayItem(item) && item.isCompleted
+            case .planned:
+                isPlannedItem(item) && item.isCompleted
             case .all, .completed:
                 item.isCompleted && !item.isArchived
+            case .flagged:
+                isFlaggedItem(item) && item.isCompleted
+            case .urgent:
+                isUrgentItem(item) && item.isCompleted
             case .archived:
                 false
             case .deleted:
@@ -1139,8 +1179,16 @@ final class TodoViewModel {
         let previousArchivedReminderIDs = archivedReminderIDs
         let ids = items.compactMap { item -> String? in
             switch selectedScope {
+            case .today:
+                isTodayItem(item) && item.isCompleted ? item.id : nil
+            case .planned:
+                isPlannedItem(item) && item.isCompleted ? item.id : nil
             case .all, .completed:
                 item.isCompleted && !item.isArchived ? item.id : nil
+            case .flagged:
+                isFlaggedItem(item) && item.isCompleted ? item.id : nil
+            case .urgent:
+                isUrgentItem(item) && item.isCompleted ? item.id : nil
             case .archived:
                 nil
             case .deleted:
@@ -1224,8 +1272,16 @@ final class TodoViewModel {
         items
             .filter { item in
                 switch scope {
+                case .today:
+                    isTodayItem(item) && (showCompleted || !item.isCompleted)
+                case .planned:
+                    isPlannedItem(item) && (showCompleted || !item.isCompleted)
                 case .all:
                     !item.isArchived && (showCompleted || !item.isCompleted)
+                case .flagged:
+                    isFlaggedItem(item) && (showCompleted || !item.isCompleted)
+                case .urgent:
+                    isUrgentItem(item) && (showCompleted || !item.isCompleted)
                 case .completed:
                     item.isCompleted && !item.isArchived
                 case .archived:
@@ -1679,6 +1735,34 @@ final class TodoViewModel {
         return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
     }
 
+    private func isTodayItem(_ item: TodoItem) -> Bool {
+        guard !item.isArchived,
+              let dueDate = item.dueDate else {
+            return false
+        }
+
+        return Calendar.autoupdatingCurrent.isDateInToday(dueDate)
+    }
+
+    private func isPlannedItem(_ item: TodoItem) -> Bool {
+        !item.isArchived && item.dueDate != nil
+    }
+
+    private func isFlaggedItem(_ item: TodoItem) -> Bool {
+        !item.isArchived && item.priority > 0
+    }
+
+    private func isUrgentItem(_ item: TodoItem) -> Bool {
+        guard !item.isArchived,
+              !item.isCompleted,
+              let dueDate = item.dueDate else {
+            return false
+        }
+
+        let endOfToday = Calendar.autoupdatingCurrent.startOfDay(for: Date()).addingTimeInterval(86_400)
+        return dueDate < endOfToday
+    }
+
     private func sections(in scopeID: String) -> [TodoSection] {
         sections
             .filter { $0.scopeID == scopeID }
@@ -1714,7 +1798,7 @@ final class TodoViewModel {
             return groups.contains(where: { $0.id == id }) ? sectionScopeID(forGroupID: id) : nil
         case let .reminderList(id):
             return "reminderList:\(id)"
-        case .all, .completed, .archived, .deleted:
+        case .today, .planned, .all, .flagged, .urgent, .completed, .archived, .deleted:
             return nil
         }
     }

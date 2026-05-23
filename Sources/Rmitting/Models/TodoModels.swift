@@ -27,7 +27,11 @@ struct TodoItem: Identifiable, Equatable, Hashable {
 }
 
 enum SidebarScope: Hashable {
+    case today
+    case planned
     case all
+    case flagged
+    case urgent
     case completed
     case archived
     case deleted
@@ -46,7 +50,7 @@ enum SidebarScope: Hashable {
         switch self {
         case .group, .reminderList:
             true
-        case .all, .completed, .archived, .deleted:
+        case .today, .planned, .all, .flagged, .urgent, .completed, .archived, .deleted:
             false
         }
     }

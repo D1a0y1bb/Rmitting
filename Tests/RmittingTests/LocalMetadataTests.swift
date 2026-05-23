@@ -1558,6 +1558,43 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
+    func testSmartScopesFilterTodayPlannedFlaggedAndUrgentItems() throws {
+        let (directory, _, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        let calendar = Calendar.autoupdatingCurrent
+        let today = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: Date()) ?? Date()
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+        model.merge([
+            reminderSnapshot(id: "today-id", title: "Today", dueDate: today),
+            reminderSnapshot(id: "planned-id", title: "Planned", dueDate: tomorrow),
+            reminderSnapshot(id: "flagged-id", title: "Flagged", priority: 1),
+            reminderSnapshot(id: "done-today-id", title: "Done Today", isCompleted: true, dueDate: today)
+        ])
+
+        XCTAssertEqual(model.todayCount, 1)
+        XCTAssertEqual(model.plannedCount, 2)
+        XCTAssertEqual(model.flaggedCount, 1)
+        XCTAssertEqual(model.urgentCount, 1)
+
+        model.setSelectedScope(.today)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["today-id"])
+        model.setShowCompleted(true)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["today-id", "done-today-id"])
+
+        model.setSelectedScope(.planned)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["today-id", "planned-id", "done-today-id"])
+
+        model.setSelectedScope(.flagged)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["flagged-id"])
+
+        model.setSelectedScope(.urgent)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["today-id"])
+    }
+
+    @MainActor
     func testCurrentShareTextUsesSelectedScopeItems() throws {
         let (directory, _, model) = try makeModel(metadata: .empty)
         defer {
