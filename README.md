@@ -24,14 +24,28 @@ Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 
 ## 构建和启动
 
+主工程是 `Rmitting.xcodeproj`，可以直接用 Xcode 打开运行。工程由 `project.yml` 生成，新增源码文件后可重新生成：
+
+```bash
+xcodegen generate
+```
+
+命令行构建：
+
+```bash
+xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath DerivedData build
+```
+
+Codex Run 按钮和本地脚本也走同一个 Xcode scheme：
+
 ```bash
 ./script/build_and_run.sh --verify
 ```
 
-脚本会生成：
+构建产物在：
 
 ```text
-dist/Rmitting.app
+DerivedData/Build/Products/Debug/Rmitting.app
 ```
 
 开发时直接启动：
@@ -46,10 +60,16 @@ dist/Rmitting.app
 swift test
 ```
 
+执行 Xcode 测试：
+
+```bash
+xcodebuild -project Rmitting.xcodeproj -scheme Rmitting -configuration Debug -derivedDataPath DerivedData test
+```
+
 隔离构建目录：
 
 ```bash
-SWIFT_BUILD_SCRATCH=/tmp/Rmitting-build ./script/build_and_run.sh --verify
+RMITTING_DERIVED_DATA=/tmp/Rmitting-DerivedData ./script/build_and_run.sh --verify
 ```
 
 只生成并校验 `.app`，不启动应用：
@@ -91,7 +111,7 @@ Rmitting 不把应用内分组和分区写进 Reminders 备注，避免污染系
 
 ## 签名状态
 
-`script/build_and_run.sh` 会对生成的 `.app` 做本机 ad-hoc 签名，并执行 `codesign --verify --deep --strict`。这适合本机开发和验证。
+Xcode Debug 构建使用 “Sign to Run Locally” 本机签名，适合本机开发和验证。
 
 正式分发还需要 Developer ID 证书、hardened runtime 和 notarization。本仓库没有包含这些证书配置。
 
