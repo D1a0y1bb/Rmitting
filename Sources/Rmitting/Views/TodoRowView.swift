@@ -51,7 +51,6 @@ struct TodoRowView: View {
                     .onTapGesture {
                         onSelect()
                     }
-                    .offset(y: ReminderRowMetrics.titleVisualOffset)
             }
             .frame(minHeight: ReminderRowMetrics.controlSize, alignment: .center)
 
@@ -264,9 +263,8 @@ private enum ReminderRowMetrics {
     static let infoHitSize: CGFloat = 24
     static let infoTrailingInset: CGFloat = 4
     static let textSpacing: CGFloat = 10
-    static let titleVisualOffset: CGFloat = 2
     static let rowVerticalPadding: CGFloat = 2
-    static let rowMinHeight: CGFloat = 28
+    static let rowMinHeight: CGFloat = 27
     static let selectionHorizontalBleed: CGFloat = 20
     static let selectionLeadingOpacity: Double = 0.14
     static let selectionTrailingOpacity: Double = 0.08
