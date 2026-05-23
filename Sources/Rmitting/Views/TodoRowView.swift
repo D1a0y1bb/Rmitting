@@ -10,19 +10,18 @@ struct TodoRowView: View {
     @FocusState private var isEditing: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 10) {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
-            .padding(.top, 3)
+            .padding(.top, 2)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.body.weight(.medium))
+                    .font(.body)
                     .focused($isEditing)
-                    .lineLimit(1...4)
-                    .strikethrough(item.isCompleted)
+                    .lineLimit(1...3)
                     .foregroundStyle(item.isCompleted ? .secondary : .primary)
                     .onSubmit {
                         commitTitle()
@@ -32,8 +31,6 @@ struct TodoRowView: View {
                             commitTitle()
                         }
                     }
-
-                TodoMetadataLine(item: item)
             }
 
             Spacer(minLength: 8)
@@ -47,8 +44,11 @@ struct TodoRowView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.tertiary)
             .help("详情")
+            .popover(item: $detailsItem, attachmentAnchor: .point(.trailing), arrowEdge: .trailing) { detailsItem in
+                TodoDetailsPopover(item: detailsItem)
+            }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 3)
         .listRowSeparator(.hidden)
         .contextMenu {
             Button {
@@ -139,9 +139,6 @@ struct TodoRowView: View {
         } message: {
             Text("会从 Apple 提醒事项删除，并保留在最近删除中。")
         }
-        .sheet(item: $detailsItem) { detailsItem in
-            TodoDetailsSheet(item: detailsItem)
-        }
         .onAppear {
             draftTitle = item.title
         }
@@ -184,13 +181,17 @@ private struct CompletionButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .stroke(isCompleted ? Color.secondary : Color.secondary.opacity(0.42), lineWidth: 1.5)
-                    .frame(width: 20, height: 20)
+                    .fill(isCompleted ? Color.blue : Color.clear)
+                    .frame(width: 17, height: 17)
+
+                Circle()
+                    .stroke(isCompleted ? Color.blue : Color.secondary.opacity(0.42), lineWidth: 1.5)
+                    .frame(width: 17, height: 17)
 
                 if isCompleted {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
                 }
             }
             .contentShape(Circle())
@@ -276,68 +277,16 @@ struct DeletedTodoRowView: View {
     }
 }
 
-private struct TodoMetadataLine: View {
-    let item: TodoItem
-
-    var body: some View {
-        if !metadataText.isEmpty {
-            Text(metadataText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-
-    private var metadataText: String {
-        var parts: [String] = []
-
-        if let dueDate = item.dueDate {
-            parts.append(dueDate.formatted(date: .abbreviated, time: .shortened))
-        }
-
-        if let location = item.location?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !location.isEmpty {
-            parts.append(location)
-        }
-
-        if item.priority > 0 {
-            parts.append(priorityLabel)
-        }
-
-        if item.notes?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
-            parts.append("有备注")
-        }
-
-        if let reminderListTitle = item.reminderListTitle,
-           !reminderListTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            parts.append(reminderListTitle)
-        }
-
-        return parts.joined(separator: " · ")
-    }
-
-    private var priorityLabel: String {
-        switch item.priority {
-        case 1:
-            "高优先级"
-        case 5:
-            "中优先级"
-        case 9:
-            "低优先级"
-        default:
-            "优先级 \(item.priority)"
-        }
-    }
-}
-
-private struct TodoDetailsSheet: View {
+private struct TodoDetailsPopover: View {
     @Environment(TodoViewModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     let item: TodoItem
 
+    @State private var title = ""
     @State private var notes = ""
     @State private var priority = 0
+    @State private var isFlagged = false
     @State private var hasDueDate = false
     @State private var dueDate = Date()
     @State private var location = ""
@@ -347,37 +296,42 @@ private struct TodoDetailsSheet: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("标题") {
-                    Text(item.title)
-                        .lineLimit(1...3)
-                        .multilineTextAlignment(.trailing)
-                }
+                TextField("标题", text: $title, axis: .vertical)
+                    .font(.headline)
+                    .lineLimit(1...3)
+
+                TextField("备注", text: $notes, axis: .vertical)
+                    .lineLimit(2...4)
             }
 
-            Section("提醒事项") {
-                Picker("优先级", selection: $priority) {
-                    ForEach(0...9, id: \.self) { value in
-                        Text(priorityTitle(for: value))
-                            .tag(value)
-                    }
-                }
-
-                Toggle("截止时间", isOn: $hasDueDate)
+            Section("日期与时间") {
+                Toggle("日期", isOn: $hasDueDate)
 
                 if hasDueDate {
                     DatePicker(
-                        "日期",
+                        "时间",
                         selection: $dueDate,
                         displayedComponents: [.date, .hourAndMinute]
                     )
                 }
-
-                TextField("位置", text: $location)
             }
 
-            Section("备注") {
-                TextEditor(text: $notes)
-                    .frame(minHeight: 110)
+            Section("组织") {
+                LabeledContent("列表", value: currentListTitle)
+
+                Toggle("旗标", isOn: $isFlagged)
+
+                Picker("优先级", selection: $priority) {
+                    Text("无").tag(0)
+                    Text("高").tag(1)
+                    Text("中").tag(5)
+                    Text("低").tag(9)
+                }
+                .disabled(!isFlagged)
+            }
+
+            Section("地点与人物") {
+                TextField("位置", text: $location)
             }
 
             if let saveErrorMessage {
@@ -404,14 +358,19 @@ private struct TodoDetailsSheet: View {
             }
         }
         .formStyle(.grouped)
-        .padding(18)
-        .frame(width: 460)
+        .padding(12)
+        .frame(width: 330)
         .onAppear(perform: loadValues)
+        .onChange(of: isFlagged) { _, newValue in
+            priority = newValue ? max(priority, 1) : 0
+        }
     }
 
     private func loadValues() {
+        title = item.title
         notes = item.notes ?? ""
         priority = min(max(item.priority, 0), 9)
+        isFlagged = priority > 0
 
         if let itemDueDate = item.dueDate {
             hasDueDate = true
@@ -424,19 +383,39 @@ private struct TodoDetailsSheet: View {
         location = item.location ?? ""
     }
 
+    private var currentListTitle: String {
+        if let title = item.reminderListTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !title.isEmpty {
+            return title
+        }
+
+        return model.groups.first(where: { $0.id == item.groupID })?.name ?? "收件箱"
+    }
+
     private func save() {
         guard !isSaving else { return }
 
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else {
+            saveErrorMessage = "标题不能为空"
+            return
+        }
+
         let selectedDueDate = hasDueDate ? dueDate : nil
+        let selectedPriority = isFlagged ? max(priority, 1) : 0
         isSaving = true
         saveErrorMessage = nil
         model.errorMessage = nil
 
         Task {
+            if trimmedTitle != item.title {
+                await model.renameTodo(id: item.id, title: trimmedTitle)
+            }
+
             let didSave = await model.updateDetails(
                 id: item.id,
                 notes: notes,
-                priority: priority,
+                priority: selectedPriority,
                 dueDate: selectedDueDate,
                 location: location
             )
@@ -449,21 +428,6 @@ private struct TodoDetailsSheet: View {
             }
 
             dismiss()
-        }
-    }
-
-    private func priorityTitle(for value: Int) -> String {
-        switch value {
-        case 0:
-            "无"
-        case 1:
-            "1 高"
-        case 5:
-            "5 中"
-        case 9:
-            "9 低"
-        default:
-            "\(value)"
         }
     }
 }

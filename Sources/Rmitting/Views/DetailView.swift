@@ -27,7 +27,7 @@ struct DetailView: View {
 
                         detailContent(emptyStateHeight: emptyStateHeight(in: geometry.size.height))
                     }
-                    .padding(.horizontal, 28)
+                    .padding(.horizontal, 20)
                     .padding(.top, 20)
                     .padding(.bottom, 32)
                     .frame(maxWidth: .infinity, alignment: .leading)
