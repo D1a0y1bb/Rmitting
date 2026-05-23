@@ -10,25 +10,16 @@ struct TodoRowView: View {
     @FocusState private var isEditing: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Toggle(
-                isOn: Binding(
-                    get: { item.isCompleted },
-                    set: { value in
-                        Task { await model.setCompleted(id: item.id, isCompleted: value) }
-                    }
-                )
-            ) {
-                Text(item.title)
+        HStack(alignment: .top, spacing: 12) {
+            CompletionButton(isCompleted: item.isCompleted, title: item.title) {
+                Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
-            .toggleStyle(.checkbox)
-            .labelsHidden()
-            .accessibilityLabel(Text(item.title))
-            .accessibilityValue(Text(item.isCompleted ? "已完成" : "未完成"))
+            .padding(.top, 3)
 
             VStack(alignment: .leading, spacing: 3) {
                 TextField("待办标题", text: $draftTitle, axis: .vertical)
                     .textFieldStyle(.plain)
+                    .font(.body.weight(.medium))
                     .focused($isEditing)
                     .lineLimit(1...4)
                     .strikethrough(item.isCompleted)
@@ -53,9 +44,12 @@ struct TodoRowView: View {
                 Label("详情", systemImage: "info.circle")
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .foregroundStyle(.tertiary)
             .help("详情")
         }
+        .padding(.vertical, 5)
+        .listRowSeparator(.hidden)
         .contextMenu {
             Button {
                 detailsItem = item
@@ -156,6 +150,33 @@ struct TodoRowView: View {
     private var isInOtherSection: Bool {
         guard let sectionID = item.sectionID else { return true }
         return !model.currentSections.contains(where: { $0.id == sectionID })
+    }
+}
+
+private struct CompletionButton: View {
+    let isCompleted: Bool
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .stroke(isCompleted ? Color.secondary : Color.secondary.opacity(0.42), lineWidth: 1.5)
+                    .frame(width: 20, height: 20)
+
+                if isCompleted {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(isCompleted ? "已完成" : "未完成"))
+        .accessibilityHint(Text(isCompleted ? "标记为未完成" : "标记为完成"))
     }
 }
 

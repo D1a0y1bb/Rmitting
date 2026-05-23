@@ -343,7 +343,13 @@ final class TodoViewModel {
     }
 
     @discardableResult
-    func addTodo(title rawTitle: String, sectionID: String?) async -> Bool {
+    func addTodo(
+        title rawTitle: String,
+        sectionID: String?,
+        notes: String? = nil,
+        priority: Int = 0,
+        dueDate: Date? = nil
+    ) async -> Bool {
         let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, accessState.allowsReadWrite, canAddTodoInCurrentScope else { return false }
 
@@ -369,9 +375,9 @@ final class TodoViewModel {
             let snapshot = try reminderStore.createReminder(
                 title: title,
                 isCompleted: false,
-                notes: nil,
-                priority: 0,
-                dueDate: nil,
+                notes: notes,
+                priority: min(max(priority, 0), 9),
+                dueDate: dueDate,
                 calendarIdentifier: reminderListIdentifier
             )
             createdReminderID = snapshot.id

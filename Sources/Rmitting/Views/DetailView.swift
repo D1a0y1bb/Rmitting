@@ -8,64 +8,122 @@ struct DetailView: View {
     var body: some View {
         @Bindable var model = model
 
-        List {
-            if case .deleted = model.selectedScope {
-                if filteredDeletedItems.isEmpty {
-                    DeletedEmptyRow()
-                } else {
-                    Section {
-                        ForEach(filteredDeletedItems) { item in
-                            DeletedTodoRowView(item: item)
-                        }
-                    } header: {
-                        Text("\(filteredDeletedItems.count) 项")
-                    }
-                }
+        Group {
+            if isDeletedScope && filteredDeletedItems.isEmpty {
+                CenteredEmptyState(
+                    title: "没有最近删除项目",
+                    systemImage: "trash",
+                    subtitle: "最近删除"
+                )
+            } else if !isDeletedScope && !model.shouldShowSectionsInCurrentScope && filteredItems.isEmpty {
+                CenteredEmptyState(
+                    title: emptyTitle,
+                    systemImage: emptySystemImage,
+                    subtitle: model.currentTitle
+                )
             } else {
-                if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope {
-                    Section {
-                        ComposerView(newTitle: $model.newTitle)
-                    }
-                }
-
-                if model.shouldShowSectionsInCurrentScope {
-                    ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
+                List {
+                    if isDeletedScope {
                         Section {
-                            if !collapsedSectionIDs.contains(bucket.id) {
-                                SectionComposerView(sectionID: bucket.section?.id)
-
-                                ForEach(bucket.items) { item in
-                                    sectionedRow(item)
-                                }
+                            ForEach(filteredDeletedItems) { item in
+                                DeletedTodoRowView(item: item)
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(rowInsets)
                             }
                         } header: {
-                            sectionHeader(for: bucket, index: index)
+                            Text("\(filteredDeletedItems.count) 项")
                         }
-                    }
-                } else if filteredItems.isEmpty {
-                    EmptyTodoRow()
-                } else {
-                    Section {
-                        if canReorder {
-                            ForEach(filteredItems) { item in
-                                reorderableRow(item)
+                    } else {
+                        if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope {
+                            Section {
+                                ComposerView(newTitle: $model.newTitle)
+                                    .listRowInsets(composerInsets)
                             }
-                            .onMove { source, destination in
-                                model.moveVisibleItems(from: source, to: destination)
+                        }
+
+                        if model.shouldShowSectionsInCurrentScope {
+                            ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
+                                Section {
+                                    if !collapsedSectionIDs.contains(bucket.id) {
+                                        SectionComposerView(sectionID: bucket.section?.id)
+                                            .listRowInsets(composerInsets)
+
+                                        ForEach(bucket.items) { item in
+                                            sectionedRow(item)
+                                                .listRowSeparator(.hidden)
+                                                .listRowInsets(rowInsets)
+                                        }
+                                    }
+                                } header: {
+                                    sectionHeader(for: bucket, index: index)
+                                }
                             }
                         } else {
-                            ForEach(filteredItems) { item in
-                                TodoRowView(item: item)
+                            Section {
+                                if canReorder {
+                                    ForEach(filteredItems) { item in
+                                        reorderableRow(item)
+                                            .listRowSeparator(.hidden)
+                                            .listRowInsets(rowInsets)
+                                    }
+                                    .onMove { source, destination in
+                                        model.moveVisibleItems(from: source, to: destination)
+                                    }
+                                } else {
+                                    ForEach(filteredItems) { item in
+                                        TodoRowView(item: item)
+                                            .listRowSeparator(.hidden)
+                                            .listRowInsets(rowInsets)
+                                    }
+                                }
+                            } header: {
+                                DetailSectionHeader()
                             }
                         }
-                    } header: {
-                        DetailSectionHeader()
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .contentMargins(.top, 12, for: .scrollContent)
             }
         }
-        .listStyle(.inset)
         .navigationTitle(model.currentTitle)
+    }
+
+    private var rowInsets: EdgeInsets {
+        EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18)
+    }
+
+    private var composerInsets: EdgeInsets {
+        EdgeInsets(top: 4, leading: 18, bottom: 8, trailing: 18)
+    }
+
+    private var isDeletedScope: Bool {
+        if case .deleted = model.selectedScope {
+            return true
+        }
+
+        return false
+    }
+
+    private var emptyTitle: String {
+        switch model.selectedScope {
+        case .completed:
+            "没有已完成项目"
+        case .archived:
+            "没有归档项目"
+        default:
+            "没有待办"
+        }
+    }
+
+    private var emptySystemImage: String {
+        switch model.selectedScope {
+        case .archived:
+            "archivebox"
+        default:
+            "checkmark.circle"
+        }
     }
 
     private var filteredItems: [TodoItem] {
@@ -176,6 +234,21 @@ struct DetailView: View {
     }
 }
 
+private struct CenteredEmptyState: View {
+    let title: String
+    let systemImage: String
+    let subtitle: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            Text(subtitle)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 private struct TodoSectionBucket: Identifiable {
     let id: String
     let title: String
@@ -206,6 +279,7 @@ private struct TodoSectionHeaderView: View {
             .buttonStyle(.borderless)
             .help(isCollapsed ? "展开分区" : "收起分区")
         }
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
         .contextMenu {
             if let section = bucket.section {
@@ -300,56 +374,20 @@ private struct DetailSectionHeader: View {
     @Environment(TodoViewModel.self) private var model
 
     var body: some View {
-        HStack {
+        HStack(spacing: 4) {
             Text("\(model.currentCompletedCount) 项完成")
+                .foregroundStyle(.secondary)
+            if model.currentCompletedCount > 0 {
+                Text("·")
+                    .foregroundStyle(.secondary)
+                Button("清除") {
+                    model.archiveCompletedInSelectedGroup()
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
+            }
         }
-    }
-}
-
-private struct EmptyTodoRow: View {
-    @Environment(TodoViewModel.self) private var model
-
-    var body: some View {
-        ContentUnavailableView(
-            emptyTitle,
-            systemImage: emptySystemImage,
-            description: Text(model.currentTitle)
-        )
-        .frame(maxWidth: .infinity, minHeight: 260)
-    }
-
-    private var emptyTitle: String {
-        switch model.selectedScope {
-        case .completed:
-            "没有已完成项目"
-        case .archived:
-            "没有归档项目"
-        case .deleted:
-            "没有最近删除项目"
-        default:
-            "没有待办"
-        }
-    }
-
-    private var emptySystemImage: String {
-        switch model.selectedScope {
-        case .archived:
-            "archivebox"
-        case .deleted:
-            "trash"
-        default:
-            "checkmark.circle"
-        }
-    }
-}
-
-private struct DeletedEmptyRow: View {
-    var body: some View {
-        ContentUnavailableView(
-            "没有最近删除项目",
-            systemImage: "trash",
-            description: Text("最近删除")
-        )
-        .frame(maxWidth: .infinity, minHeight: 260)
+        .font(.callout)
+        .padding(.bottom, 4)
     }
 }

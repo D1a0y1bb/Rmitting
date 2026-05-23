@@ -684,6 +684,32 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
+    func testAddTodoPersistsReminderDetails() async throws {
+        let reminderStore = TestReminderStore()
+        let dueDate = Date(timeIntervalSince1970: 1_800)
+        let (directory, _, model) = try makeModel(metadata: .empty, reminderStore: reminderStore)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+
+        let didCreate = await model.addTodo(
+            title: "带详情的待办",
+            sectionID: nil,
+            notes: "备注\n标签：hub\n位置：办公室",
+            priority: 1,
+            dueDate: dueDate
+        )
+
+        let created = try XCTUnwrap(reminderStore.reminders.first)
+        XCTAssertTrue(didCreate)
+        XCTAssertEqual(created.notes, "备注\n标签：hub\n位置：办公室")
+        XCTAssertEqual(created.priority, 1)
+        XCTAssertEqual(created.dueDate, dueDate)
+    }
+
+    @MainActor
     func testAddTodoRollsBackCreatedReminderWhenMetadataCannotBeSaved() async throws {
         let reminderStore = TestReminderStore()
         let (directory, fileURL) = temporaryMetadataFileURL()
