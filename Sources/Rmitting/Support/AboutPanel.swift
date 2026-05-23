@@ -4,12 +4,15 @@ import Foundation
 enum AboutPanel {
     @MainActor
     static func show() {
-        NSApp.orderFrontStandardAboutPanel(options: [
+        NSApp.orderFrontStandardAboutPanel(options: standardOptions)
+    }
+
+    static var standardOptions: [NSApplication.AboutPanelOptionKey: Any] {
+        [
             .applicationName: AppIdentity.displayName,
-            .applicationIcon: NSApp.applicationIconImage ?? NSImage(),
             .applicationVersion: AppVersion.shortVersion,
             .version: AppVersion.buildVersion
-        ])
+        ]
     }
 }
 

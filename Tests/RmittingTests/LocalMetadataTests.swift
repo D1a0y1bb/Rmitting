@@ -7,6 +7,10 @@ import Foundation
 import XCTest
 
 final class LocalMetadataTests: XCTestCase {
+    func testAboutPanelDoesNotFreezeResolvedApplicationIcon() {
+        XCTAssertNil(AboutPanel.standardOptions[.applicationIcon])
+    }
+
     func testXcodeUnitTestsRunWithoutApplicationHost() {
         XCTAssertNotEqual(Bundle.main.bundleIdentifier, AppIdentity.bundleIdentifier)
         XCTAssertNotEqual(Bundle.main.bundleURL.pathExtension, "app")
