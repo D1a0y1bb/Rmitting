@@ -23,6 +23,7 @@ protocol ReminderStoring: AnyObject {
     func updatePriority(id: String, priority: Int) throws
     func updateDueDate(id: String, dueDate: Date?) throws
     func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) throws
+    func moveReminder(id: String, toCalendarIdentifier calendarIdentifier: String?) throws -> ReminderSnapshot
     func deleteReminder(id: String) throws
 }
 
@@ -197,6 +198,13 @@ final class ReminderStore {
         reminder.priority = try Self.eventKitPriority(from: priority)
         reminder.dueDateComponents = Self.dueDateComponents(from: dueDate)
         try eventStore.save(reminder, commit: true)
+    }
+
+    func moveReminder(id: String, toCalendarIdentifier calendarIdentifier: String?) throws -> ReminderSnapshot {
+        let reminder = try reminderInAccessibleCalendar(with: id)
+        reminder.calendar = try destinationCalendar(withIdentifier: calendarIdentifier)
+        try eventStore.save(reminder, commit: true)
+        return Self.makeSnapshot(from: reminder)
     }
 
     func updateNotes(id: String, notes: String?) throws {

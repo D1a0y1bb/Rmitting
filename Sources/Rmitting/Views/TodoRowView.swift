@@ -91,7 +91,7 @@ struct TodoRowView: View {
                 }
             }
 
-            Menu("移动到清单") {
+            Menu("移动到本机清单") {
                 ForEach(model.groups) { group in
                     Button {
                         model.moveTodo(id: item.id, toGroup: group.id)
@@ -99,6 +99,24 @@ struct TodoRowView: View {
                         Label(group.name, systemImage: group.id == item.groupID ? "checkmark" : "list.bullet")
                     }
                     .disabled(group.id == item.groupID)
+                }
+            }
+
+            if !systemReminderListMenuItems.isEmpty {
+                Menu("移动到 Apple 提醒事项") {
+                    ForEach(systemReminderListMenuItems) { reminderList in
+                        Button {
+                            Task {
+                                await model.moveTodo(id: item.id, toReminderList: reminderList.id)
+                            }
+                        } label: {
+                            Label(
+                                reminderList.title,
+                                systemImage: reminderList.id == item.reminderListIdentifier ? "checkmark" : "list.bullet"
+                            )
+                        }
+                        .disabled(reminderList.id == item.reminderListIdentifier)
+                    }
                 }
             }
 
@@ -150,6 +168,10 @@ struct TodoRowView: View {
     private var isInOtherSection: Bool {
         guard let sectionID = item.sectionID else { return true }
         return !model.currentSections.contains(where: { $0.id == sectionID })
+    }
+
+    private var systemReminderListMenuItems: [SystemReminderListMenuItem] {
+        model.reminderLists.compactMap(SystemReminderListMenuItem.init)
     }
 }
 
@@ -313,6 +335,8 @@ private struct TodoDetailsSheet: View {
     @State private var priority = 0
     @State private var hasDueDate = false
     @State private var dueDate = Date()
+    @State private var saveErrorMessage: String?
+    @State private var isSaving = false
 
     var body: some View {
         Form {
@@ -348,17 +372,27 @@ private struct TodoDetailsSheet: View {
                     .frame(minHeight: 110)
             }
 
+            if let saveErrorMessage {
+                Section {
+                    Label(saveErrorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.red)
+                        .textSelection(.enabled)
+                }
+            }
+
             HStack {
                 Spacer()
 
                 Button("取消") {
                     dismiss()
                 }
+                .disabled(isSaving)
 
                 Button("保存") {
                     save()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(isSaving)
             }
         }
         .formStyle(.grouped)
@@ -381,14 +415,28 @@ private struct TodoDetailsSheet: View {
     }
 
     private func save() {
+        guard !isSaving else { return }
+
         let selectedDueDate = hasDueDate ? dueDate : nil
+        isSaving = true
+        saveErrorMessage = nil
+        model.errorMessage = nil
+
         Task {
-            await model.updateDetails(
+            let didSave = await model.updateDetails(
                 id: item.id,
                 notes: notes,
                 priority: priority,
                 dueDate: selectedDueDate
             )
+
+            isSaving = false
+
+            guard didSave else {
+                saveErrorMessage = model.errorMessage ?? "保存失败"
+                return
+            }
+
             dismiss()
         }
     }
@@ -406,5 +454,17 @@ private struct TodoDetailsSheet: View {
         default:
             "\(value)"
         }
+    }
+}
+
+private struct SystemReminderListMenuItem: Identifiable {
+    let id: String
+    let title: String
+
+    init?(_ option: ReminderListOption) {
+        guard let identifier = option.identifier else { return nil }
+
+        id = identifier
+        title = option.title
     }
 }

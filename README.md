@@ -7,7 +7,7 @@ Rmitting 是一个 macOS 26+ 原生 SwiftUI 待办应用。它以 Apple Reminder
 - 新增、完成、编辑、删除待办
 - 待办备注、优先级、截止时间同步到 Apple Reminders
 - 读取所有可写的 Apple Reminders 列表
-- 拖拽排序
+- 本机清单在非搜索状态下拖拽排序
 - 本机清单分组
 - 最近删除、恢复、永久删除
 - 归档已完成项目
@@ -77,6 +77,8 @@ RMITTING_DERIVED_DATA=/tmp/Rmitting-DerivedData ./script/build_and_run.sh --veri
 ```bash
 ./script/build_and_run.sh --package
 ```
+
+应用图标来源是 `Rmitting.icon`，由 Icon Composer 维护。不要手写 `icon.json`；需要调整 Default、Dark、Mono 外观时，用 Icon Composer 重新导出后再提交。
 
 ## 权限
 

@@ -24,6 +24,24 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
+  RmittingCore:
+    type: framework.static
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: Sources/Rmitting
+        group: Sources
+        excludes:
+          - App/RmittingApp.swift
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: EventKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.RmittingCore
+        PRODUCT_NAME: RmittingCore
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) XCODE_PROJECT"
+
   Rmitting:
     type: application
     platform: macOS
@@ -70,16 +88,20 @@ targets:
       - path: Tests/RmittingTests
         group: Tests
     dependencies:
-      - target: Rmitting
+      - target: RmittingCore
     settings:
       base:
+        BUNDLE_LOADER: ""
         PRODUCT_BUNDLE_IDENTIFIER: com.local.RmittingTests
         GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) XCODE_PROJECT"
 
 schemes:
   Rmitting:
     build:
       targets:
+        RmittingCore: all
         Rmitting: all
         RmittingTests: [test]
     run:

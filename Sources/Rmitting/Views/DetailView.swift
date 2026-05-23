@@ -9,13 +9,19 @@ struct DetailView: View {
         @Bindable var model = model
 
         Group {
-            if isDeletedScope && filteredDeletedItems.isEmpty {
+            if hasNoSearchResults {
+                CenteredEmptyState(
+                    title: "没有搜索结果",
+                    systemImage: "magnifyingglass",
+                    subtitle: searchQuery
+                )
+            } else if isDeletedScope && filteredDeletedItems.isEmpty {
                 CenteredEmptyState(
                     title: "没有最近删除项目",
                     systemImage: "trash",
                     subtitle: "最近删除"
                 )
-            } else if !isDeletedScope && !model.shouldShowSectionsInCurrentScope && filteredItems.isEmpty {
+            } else if shouldShowEmptyState {
                 CenteredEmptyState(
                     title: emptyTitle,
                     systemImage: emptySystemImage,
@@ -34,7 +40,7 @@ struct DetailView: View {
                             Text("\(filteredDeletedItems.count) 项")
                         }
                     } else {
-                        if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope {
+                        if model.canAddTodoInCurrentScope && !model.shouldShowSectionsInCurrentScope && !isSearching {
                             Section {
                                 ComposerView(newTitle: $model.newTitle)
                                     .listRowInsets(composerInsets)
@@ -45,8 +51,10 @@ struct DetailView: View {
                             ForEach(Array(sectionBuckets.enumerated()), id: \.element.id) { index, bucket in
                                 Section {
                                     if !collapsedSectionIDs.contains(bucket.id) {
-                                        SectionComposerView(sectionID: bucket.section?.id)
-                                            .listRowInsets(composerInsets)
+                                        if !isSearching {
+                                            SectionComposerView(sectionID: bucket.section?.id)
+                                                .listRowInsets(composerInsets)
+                                        }
 
                                         ForEach(bucket.items) { item in
                                             sectionedRow(item)
@@ -106,6 +114,32 @@ struct DetailView: View {
         return false
     }
 
+    private var searchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isSearching: Bool {
+        !searchQuery.isEmpty
+    }
+
+    private var hasNoSearchResults: Bool {
+        guard isSearching else { return false }
+
+        if isDeletedScope {
+            return filteredDeletedItems.isEmpty
+        }
+
+        return filteredItems.isEmpty
+    }
+
+    private var shouldShowEmptyState: Bool {
+        !isDeletedScope &&
+            !isSearching &&
+            !model.shouldShowSectionsInCurrentScope &&
+            filteredItems.isEmpty &&
+            !model.canAddTodoInCurrentScope
+    }
+
     private var emptyTitle: String {
         switch model.selectedScope {
         case .completed:
@@ -127,30 +161,28 @@ struct DetailView: View {
     }
 
     private var filteredItems: [TodoItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
+        guard !searchQuery.isEmpty else {
             return model.visibleItems
         }
 
         return model.visibleItems.filter {
-            $0.title.localizedCaseInsensitiveContains(query)
+            $0.title.localizedCaseInsensitiveContains(searchQuery)
         }
     }
 
     private var filteredDeletedItems: [DeletedTodoItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
+        guard !searchQuery.isEmpty else {
             return model.deletedItems
         }
 
         return model.deletedItems.filter {
-            $0.title.localizedCaseInsensitiveContains(query)
+            $0.title.localizedCaseInsensitiveContains(searchQuery)
         }
     }
 
     private var canReorder: Bool {
         model.selectedScope.isGroup &&
-            searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !isSearching
     }
 
     private var sectionBuckets: [TodoSectionBucket] {
@@ -172,7 +204,7 @@ struct DetailView: View {
             return !sectionIDs.contains(sectionID)
         }
 
-        if !otherItems.isEmpty || !sections.isEmpty {
+        if !otherItems.isEmpty || (!isSearching && !sections.isEmpty) {
             buckets.append(
                 TodoSectionBucket(
                     id: TodoSection.otherID(for: scopeID),
@@ -181,6 +213,10 @@ struct DetailView: View {
                     items: otherItems
                 )
             )
+        }
+
+        if isSearching {
+            return buckets.filter { !$0.items.isEmpty }
         }
 
         return buckets

@@ -1,8 +1,17 @@
 import Foundation
+#if SWIFT_PACKAGE
 @testable import Rmitting
+#else
+@testable import RmittingCore
+#endif
 import XCTest
 
 final class LocalMetadataTests: XCTestCase {
+    func testXcodeUnitTestsRunWithoutApplicationHost() {
+        XCTAssertNotEqual(Bundle.main.bundleIdentifier, AppIdentity.bundleIdentifier)
+        XCTAssertNotEqual(Bundle.main.bundleURL.pathExtension, "app")
+    }
+
     func testEmptyMetadataUsesDefaultValues() {
         let metadata = LocalMetadata.empty
 
@@ -854,7 +863,7 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
-    func testDeleteTodoDoesNotDeleteReminderWhenDeletedMetadataCannotBeSaved() async throws {
+    func testDeleteTodoRestoresReminderWhenDeletedMetadataCannotBeSaved() async throws {
         let reminderStore = TestReminderStore()
         let (directory, fileURL) = temporaryMetadataFileURL()
         defer {
@@ -875,7 +884,21 @@ final class LocalMetadataTests: XCTestCase {
             )
         )
 
-        reminderStore.reminders = [reminderSnapshot(id: "task-1", title: "Keep me")]
+        reminderStore.reminders = [
+            ReminderSnapshot(
+                id: "task-1",
+                externalID: "external-task-1",
+                title: "Keep me",
+                notes: "Keep local details",
+                isCompleted: false,
+                priority: 3,
+                dueDate: Date(timeIntervalSince1970: 3_600),
+                creationDate: nil,
+                lastModifiedDate: nil,
+                reminderListIdentifier: "personal-list",
+                reminderListTitle: "个人"
+            )
+        ]
         let model = TodoViewModel(reminderStore: reminderStore, metadataStore: store)
         model.accessState = .granted
         model.merge(reminderStore.reminders)
@@ -886,9 +909,13 @@ final class LocalMetadataTests: XCTestCase {
 
         await model.deleteTodo(id: "task-1")
 
-        XCTAssertEqual(reminderStore.deletedReminderIDs, [])
-        XCTAssertEqual(reminderStore.reminders.map(\.id), ["task-1"])
+        XCTAssertEqual(reminderStore.deletedReminderIDs, ["task-1"])
+        XCTAssertEqual(reminderStore.reminders.map(\.title), ["Keep me"])
+        XCTAssertEqual(reminderStore.reminders.first?.reminderListIdentifier, "personal-list")
+        XCTAssertEqual(reminderStore.reminders.first?.notes, "Keep local details")
         XCTAssertEqual(model.deletedItems, [])
+        XCTAssertEqual(model.items.map(\.title), ["Keep me"])
+        XCTAssertNotNil(model.errorMessage)
     }
 
     @MainActor
@@ -925,6 +952,150 @@ final class LocalMetadataTests: XCTestCase {
         XCTAssertEqual(model.deletedItems, [])
         XCTAssertNotNil(persisted.items["task-1"])
         XCTAssertEqual(persisted.deletedItems, [])
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    @MainActor
+    func testMoveTodoToReminderListUpdatesSystemListAndRefreshesMetadata() async throws {
+        let reminderStore = TestReminderStore()
+        reminderStore.reminders = [
+            reminderSnapshot(
+                id: "task-1",
+                title: "Move me",
+                reminderListIdentifier: "inbox-list",
+                reminderListTitle: "收件箱"
+            )
+        ]
+        let (directory, store, model) = try makeModel(
+            metadata: LocalMetadata(
+                version: 1,
+                groups: [.inbox],
+                sections: [
+                    TodoSection(id: "old-list-section", scopeID: "reminderList:inbox-list", name: "旧列表分区", sortOrder: 0)
+                ],
+                items: [
+                    "task-1": TodoItemMetadata(
+                        groupID: TodoGroup.inbox.id,
+                        sectionID: "old-list-section",
+                        sortOrder: 0
+                    )
+                ],
+                archivedReminderIDs: [],
+                deletedItems: [],
+                preferences: .defaults
+            ),
+            reminderStore: reminderStore
+        )
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.reminderLists = [
+            ReminderListOption(identifier: "inbox-list", title: "收件箱", isDefault: true),
+            ReminderListOption(identifier: "work-list", title: "工作", isDefault: false)
+        ]
+        model.merge(reminderStore.reminders)
+
+        let didMove = await model.moveTodo(id: "task-1", toReminderList: "work-list")
+
+        XCTAssertTrue(didMove)
+        XCTAssertEqual(reminderStore.reminders.first?.reminderListIdentifier, "work-list")
+        XCTAssertEqual(model.items.first?.reminderListIdentifier, "work-list")
+        XCTAssertNil(model.items.first?.sectionID)
+        XCTAssertNil(try store.load().items["task-1"]?.sectionID)
+    }
+
+    @MainActor
+    func testMoveTodoToReminderListRollsBackWhenSystemMoveFails() async throws {
+        let reminderStore = TestReminderStore()
+        reminderStore.reminders = [
+            reminderSnapshot(
+                id: "task-1",
+                title: "Move me",
+                reminderListIdentifier: "inbox-list",
+                reminderListTitle: "收件箱"
+            )
+        ]
+        reminderStore.moveError = TestReminderStoreError.updateFailed
+        let (directory, _, model) = try makeModel(metadata: .empty, reminderStore: reminderStore)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.reminderLists = [
+            ReminderListOption(identifier: "inbox-list", title: "收件箱", isDefault: true),
+            ReminderListOption(identifier: "work-list", title: "工作", isDefault: false)
+        ]
+        model.merge(reminderStore.reminders)
+
+        let didMove = await model.moveTodo(id: "task-1", toReminderList: "work-list")
+
+        XCTAssertFalse(didMove)
+        XCTAssertEqual(reminderStore.reminders.first?.reminderListIdentifier, "inbox-list")
+        XCTAssertEqual(model.items.first?.reminderListIdentifier, "inbox-list")
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    @MainActor
+    func testArchiveTodoRollsBackWhenMetadataPersistenceIsBlocked() throws {
+        let (directory, fileURL) = temporaryMetadataFileURL()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{".utf8).write(to: fileURL)
+        let model = TodoViewModel(
+            reminderStore: TestReminderStore(),
+            metadataStore: LocalMetadataStore(fileURL: fileURL)
+        )
+        model.merge([reminderSnapshot(id: "task-1", title: "Keep visible")])
+
+        model.archiveTodo(id: "task-1")
+
+        XCTAssertFalse(try XCTUnwrap(model.items.first { $0.id == "task-1" }).isArchived)
+        XCTAssertEqual(model.visibleItems.map(\.id), ["task-1"])
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    @MainActor
+    func testRecentlyDeletedMutationsRollBackWhenMetadataPersistenceIsBlocked() throws {
+        let (directory, fileURL) = temporaryMetadataFileURL()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("{".utf8).write(to: fileURL)
+        let model = TodoViewModel(
+            reminderStore: TestReminderStore(),
+            metadataStore: LocalMetadataStore(fileURL: fileURL)
+        )
+        let deletedItem = DeletedTodoItem(
+            id: "deleted-1",
+            title: "Keep deleted",
+            groupID: TodoGroup.inbox.id,
+            sortOrder: 0,
+            wasCompleted: false,
+            deletedAt: Date(timeIntervalSince1970: 0)
+        )
+        model.deletedItems = [deletedItem]
+
+        model.removeDeletedPermanently(id: deletedItem.id)
+        XCTAssertEqual(model.deletedItems, [deletedItem])
+        XCTAssertNotNil(model.errorMessage)
+
+        model.errorMessage = nil
+        model.emptyRecentlyDeleted()
+        XCTAssertEqual(model.deletedItems, [deletedItem])
         XCTAssertNotNil(model.errorMessage)
     }
 
@@ -1253,6 +1424,7 @@ final class LocalMetadataTests: XCTestCase {
         var updatePriorityError: Error?
         var updateDueDateError: Error?
         var updateDetailsError: Error?
+        var moveError: Error?
         private var calendarIdentifier: String?
 
         func requestAccess() async -> ReminderAccessState {
@@ -1364,6 +1536,20 @@ final class LocalMetadataTests: XCTestCase {
                 reminder.priority = priority
                 reminder.dueDate = dueDate
             }
+        }
+
+        func moveReminder(id: String, toCalendarIdentifier calendarIdentifier: String?) throws -> ReminderSnapshot {
+            if let moveError {
+                throw moveError
+            }
+
+            guard let index = reminders.firstIndex(where: { $0.id == id }) else {
+                throw TestReminderStoreError.updateFailed
+            }
+
+            reminders[index].reminderListIdentifier = calendarIdentifier
+            reminders[index].reminderListTitle = calendarIdentifier.map { "\($0)-title" }
+            return reminders[index]
         }
 
         func deleteReminder(id: String) throws {

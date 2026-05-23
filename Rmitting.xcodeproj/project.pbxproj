@@ -7,36 +7,55 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E44D18921E84D506BF37E1B /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C0B7C459E897B55DF5E9F8 /* ComposerView.swift */; };
+		181EF794AC44365A5770BCB6 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */; };
+		1F1FB0E8793E3798A2B018C5 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40BC3E7DEE77F522FD756C9A /* SidebarView.swift */; };
 		20E93E3732D69E3D82213232 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BF3A7167AEA109CEA165AE /* ContentView.swift */; };
 		22B79E120D9C026D84101D8E /* WindowHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DAAE95E83CF00996D8C0D5 /* WindowHost.swift */; };
+		23937EF2A00B90EBC7D50087 /* SystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C80BA9E39E246B611E94DDE /* SystemSettings.swift */; };
+		30C6243797309E1248397A3C /* LocalMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED72A513091C67041EB5B93 /* LocalMetadataStore.swift */; };
+		3B01C58EAF6F5D69E7252FA8 /* AccessStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440C3DA6ADFD5C8E54A6A954 /* AccessStateView.swift */; };
+		429B990182F2047A93348A2F /* TodoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB124499B86444B077D9095 /* TodoViewModel.swift */; };
+		5124B77B4C5069CDB16CDF16 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4092ACB3E8B52ADB8FE11E05 /* AppKit.framework */; };
 		5204831BA1B33F41BD9550A8 /* SystemSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C80BA9E39E246B611E94DDE /* SystemSettings.swift */; };
+		58D280D2925C805003DB4D93 /* AboutPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE6751ABD086AA0E000ED85 /* AboutPanel.swift */; };
 		604B62E9DF6E93E198561657 /* DetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1837D7272FC8FA10919F31B0 /* DetailView.swift */; };
 		660F8AA61267E38C8CF18621 /* AboutPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE6751ABD086AA0E000ED85 /* AboutPanel.swift */; };
+		710BAA05442D68663F8CE1A0 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BF3A7167AEA109CEA165AE /* ContentView.swift */; };
 		7DF85763CD7B4A33BC3A0887 /* TodoRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856686DBE476905770018348 /* TodoRowView.swift */; };
+		87C1D0B2564430A024F27E99 /* RmittingCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8F26270288ABCEA15ADB306D /* RmittingCore.framework */; };
 		8CCC9CEA8AE211F34D9D62E1 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4092ACB3E8B52ADB8FE11E05 /* AppKit.framework */; };
 		8EA520526001BC6E62DB9EFD /* TodoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB124499B86444B077D9095 /* TodoViewModel.swift */; };
 		90279BEA1863135038D4AA53 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3B9ADEEF3AA5C424F3EE97 /* ReminderStore.swift */; };
 		94C0187C6110CC3F1F91604C /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */; };
+		9558469485D5C46DB94C5AA6 /* Coding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E446B6E5FCD807A6194F946 /* Coding.swift */; };
+		9CB75CF20EAB4404C8BF16AC /* WindowHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DAAE95E83CF00996D8C0D5 /* WindowHost.swift */; };
 		9CEE47C6EFE95273E7759B82 /* RmittingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E69D13C5CB57A1E6186284A /* RmittingApp.swift */; };
 		A39457F740592D7524D9F48B /* Coding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E446B6E5FCD807A6194F946 /* Coding.swift */; };
 		AED8FB77C04113CB9860C2BA /* AccessStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440C3DA6ADFD5C8E54A6A954 /* AccessStateView.swift */; };
 		C6557CADFBFFD2FD4331FC62 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C0B7C459E897B55DF5E9F8 /* ComposerView.swift */; };
+		C7E7B2E316F73A4054F04676 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3B9ADEEF3AA5C424F3EE97 /* ReminderStore.swift */; };
 		CB329AB587674FC94AD2AC32 /* TodoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56B5A642230D49A5FB97E1A /* TodoModels.swift */; };
 		CFDD6477D5E2A40980118923 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A88E9BE6250A6E686762FE /* SettingsView.swift */; };
+		D5ABECE33FB00C78973E3A15 /* DetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1837D7272FC8FA10919F31B0 /* DetailView.swift */; };
 		DF17F8D7E31F064413B2E792 /* EventKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B1D66920F275421893B7176 /* EventKit.framework */; };
+		E1629EC93E49F358461A03CB /* TodoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56B5A642230D49A5FB97E1A /* TodoModels.swift */; };
+		E3B1D2E5E580E45D63F43C36 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A88E9BE6250A6E686762FE /* SettingsView.swift */; };
+		E3B6F069E9B81DA2D5830625 /* EventKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B1D66920F275421893B7176 /* EventKit.framework */; };
 		EBF406A5876985C1A20BF204 /* Rmitting.icon in Resources */ = {isa = PBXBuildFile; fileRef = D6713918986293E9A8C8DF3B /* Rmitting.icon */; };
+		F29D47757F44C926AD67ED7E /* TodoRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856686DBE476905770018348 /* TodoRowView.swift */; };
 		F3A85E4090DD4B285DA33E4B /* LocalMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AD9E8A2CCA251FEC250F6E /* LocalMetadataTests.swift */; };
 		F3B46A8AAC43B9FB17DEEC65 /* LocalMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED72A513091C67041EB5B93 /* LocalMetadataStore.swift */; };
 		F4DA9A9CBEE1EC65640EAF85 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40BC3E7DEE77F522FD756C9A /* SidebarView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		FF5CE80C3FD3D288DBA8B685 /* PBXContainerItemProxy */ = {
+		8D79C3947A31570DBC5CB8B2 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 807D61EF5D84B7BECC5D94CF /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 52E53375A901B67193155ADB;
-			remoteInfo = Rmitting;
+			remoteGlobalIDString = 0A29DAF53F37C0E1AFED82C2;
+			remoteInfo = RmittingCore;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -58,21 +77,39 @@
 		7E69D13C5CB57A1E6186284A /* RmittingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RmittingApp.swift; sourceTree = "<group>"; };
 		856686DBE476905770018348 /* TodoRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoRowView.swift; sourceTree = "<group>"; };
 		8B1D66920F275421893B7176 /* EventKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = EventKit.framework; path = System/Library/Frameworks/EventKit.framework; sourceTree = SDKROOT; };
+		8F26270288ABCEA15ADB306D /* RmittingCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = RmittingCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		91A88E9BE6250A6E686762FE /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9CE6751ABD086AA0E000ED85 /* AboutPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPanel.swift; sourceTree = "<group>"; };
 		B56B5A642230D49A5FB97E1A /* TodoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoModels.swift; sourceTree = "<group>"; };
 		BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIdentity.swift; sourceTree = "<group>"; };
-		D6713918986293E9A8C8DF3B /* Rmitting.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; name = Rmitting.icon; path = ../Rmitting.icon; sourceTree = "<group>"; };
+		D6713918986293E9A8C8DF3B /* Rmitting.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Rmitting.icon; sourceTree = "<group>"; };
 		F0DAAE95E83CF00996D8C0D5 /* WindowHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowHost.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		2461D4AA4D32602018A24E6B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5124B77B4C5069CDB16CDF16 /* AppKit.framework in Frameworks */,
+				E3B6F069E9B81DA2D5830625 /* EventKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C8584B8445F2BF5626AA00B2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				8CCC9CEA8AE211F34D9D62E1 /* AppKit.framework in Frameworks */,
 				DF17F8D7E31F064413B2E792 /* EventKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D9687A3B812B009DA74A5435 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				87C1D0B2564430A024F27E99 /* RmittingCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -102,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				73D4DE4A3429D3A1B852A6C7 /* Rmitting.app */,
+				8F26270288ABCEA15ADB306D /* RmittingCore.framework */,
 				0D2ED8DF44DAC17085176808 /* RmittingTests.xctest */,
 			);
 			name = Products;
@@ -134,7 +172,7 @@
 			children = (
 				D6713918986293E9A8C8DF3B /* Rmitting.icon */,
 			);
-			path = Resources;
+			name = Resources;
 			sourceTree = "<group>";
 		};
 		A451650F83623E0216230796 /* Services */ = {
@@ -217,6 +255,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0A29DAF53F37C0E1AFED82C2 /* RmittingCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3554F31AA766B91C7B06916A /* Build configuration list for PBXNativeTarget "RmittingCore" */;
+			buildPhases = (
+				921939EF9D17A88D70348505 /* Sources */,
+				2461D4AA4D32602018A24E6B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RmittingCore;
+			packageProductDependencies = (
+			);
+			productName = RmittingCore;
+			productReference = 8F26270288ABCEA15ADB306D /* RmittingCore.framework */;
+			productType = "com.apple.product-type.framework.static";
+		};
 		52E53375A901B67193155ADB /* Rmitting */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = FBE5E1C7CFC7678D1CE5C8CA /* Build configuration list for PBXNativeTarget "Rmitting" */;
@@ -241,11 +297,12 @@
 			buildConfigurationList = 309920A09BECD14EFD2E27C4 /* Build configuration list for PBXNativeTarget "RmittingTests" */;
 			buildPhases = (
 				26906D76DA378DFEF02963DC /* Sources */,
+				D9687A3B812B009DA74A5435 /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				ADF198E506D9E382CF98C2A2 /* PBXTargetDependency */,
+				3FB814D472FB110A23C4B5C1 /* PBXTargetDependency */,
 			);
 			name = RmittingTests;
 			packageProductDependencies = (
@@ -283,6 +340,7 @@
 			projectRoot = "";
 			targets = (
 				52E53375A901B67193155ADB /* Rmitting */,
+				0A29DAF53F37C0E1AFED82C2 /* RmittingCore */,
 				B1AF54953893CBB27884D6F0 /* RmittingTests */,
 			);
 		};
@@ -332,13 +390,36 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		921939EF9D17A88D70348505 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				58D280D2925C805003DB4D93 /* AboutPanel.swift in Sources */,
+				3B01C58EAF6F5D69E7252FA8 /* AccessStateView.swift in Sources */,
+				181EF794AC44365A5770BCB6 /* AppIdentity.swift in Sources */,
+				9558469485D5C46DB94C5AA6 /* Coding.swift in Sources */,
+				0E44D18921E84D506BF37E1B /* ComposerView.swift in Sources */,
+				710BAA05442D68663F8CE1A0 /* ContentView.swift in Sources */,
+				D5ABECE33FB00C78973E3A15 /* DetailView.swift in Sources */,
+				30C6243797309E1248397A3C /* LocalMetadataStore.swift in Sources */,
+				C7E7B2E316F73A4054F04676 /* ReminderStore.swift in Sources */,
+				E3B1D2E5E580E45D63F43C36 /* SettingsView.swift in Sources */,
+				1F1FB0E8793E3798A2B018C5 /* SidebarView.swift in Sources */,
+				23937EF2A00B90EBC7D50087 /* SystemSettings.swift in Sources */,
+				E1629EC93E49F358461A03CB /* TodoModels.swift in Sources */,
+				F29D47757F44C926AD67ED7E /* TodoRowView.swift in Sources */,
+				429B990182F2047A93348A2F /* TodoViewModel.swift in Sources */,
+				9CB75CF20EAB4404C8BF16AC /* WindowHost.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		ADF198E506D9E382CF98C2A2 /* PBXTargetDependency */ = {
+		3FB814D472FB110A23C4B5C1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 52E53375A901B67193155ADB /* Rmitting */;
-			targetProxy = FF5CE80C3FD3D288DBA8B685 /* PBXContainerItemProxy */;
+			target = 0A29DAF53F37C0E1AFED82C2 /* RmittingCore */;
+			targetProxy = 8D79C3947A31570DBC5CB8B2 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -411,7 +492,7 @@
 		62C3E7E7FE54DA5E0458530C /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
+				BUNDLE_LOADER = "";
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -422,14 +503,15 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.RmittingTests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rmitting.app/Contents/MacOS/Rmitting";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) XCODE_PROJECT";
+				TEST_HOST = "";
 			};
 			name = Release;
 		};
 		64432D316A4C6018F3763215 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
+				BUNDLE_LOADER = "";
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -440,7 +522,8 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.RmittingTests;
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Rmitting.app/Contents/MacOS/Rmitting";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) XCODE_PROJECT";
+				TEST_HOST = "";
 			};
 			name = Debug;
 		};
@@ -460,6 +543,31 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.Rmitting;
 				PRODUCT_NAME = Rmitting;
 				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		9697BE3EF3047521DCFF52D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.RmittingCore;
+				PRODUCT_NAME = RmittingCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) XCODE_PROJECT";
+				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
 		};
@@ -540,6 +648,31 @@
 			};
 			name = Release;
 		};
+		F381E9270481F0EE6C8891DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.RmittingCore;
+				PRODUCT_NAME = RmittingCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) XCODE_PROJECT";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -548,6 +681,15 @@
 			buildConfigurations = (
 				64432D316A4C6018F3763215 /* Debug */,
 				62C3E7E7FE54DA5E0458530C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3554F31AA766B91C7B06916A /* Build configuration list for PBXNativeTarget "RmittingCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F381E9270481F0EE6C8891DC /* Debug */,
+				9697BE3EF3047521DCFF52D3 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

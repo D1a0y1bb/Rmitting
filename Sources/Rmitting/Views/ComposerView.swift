@@ -40,15 +40,26 @@ private struct ReminderComposerInput: View {
                     .frame(width: 19, height: 19)
                     .padding(.top, 3)
 
-                TextField("新建提醒事项", text: $title, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1...4)
-                    .focused($focusedField, equals: .title)
-                    .disabled(!model.canAddTodoInCurrentScope)
-                    .onSubmit {
+                VStack(alignment: .leading, spacing: 8) {
+                    TextField("新建提醒事项", text: $title, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1...4)
+                        .focused($focusedField, equals: .title)
+                        .disabled(!model.canAddTodoInCurrentScope)
+                        .onSubmit {
+                            Task { await save() }
+                        }
+
+                    Button {
                         Task { await save() }
+                    } label: {
+                        Label("添加", systemImage: "plus")
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(!canSubmit)
+                }
             }
 
             if shouldShowDetails {
@@ -135,6 +146,11 @@ private struct ReminderComposerInput: View {
 
     private var dueDateTitle: String {
         hasDueDate ? dueDate.formatted(date: .abbreviated, time: .shortened) : "添加日期"
+    }
+
+    private var canSubmit: Bool {
+        model.canAddTodoInCurrentScope &&
+            !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private var composedNotes: String? {

@@ -524,8 +524,9 @@ final class TodoViewModel {
         }
     }
 
-    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) async {
-        guard accessState.allowsReadWrite else { return }
+    @discardableResult
+    func updateDetails(id: String, notes: String?, priority: Int, dueDate: Date?) async -> Bool {
+        guard accessState.allowsReadWrite else { return false }
 
         let normalizedNotes = normalizedNotes(notes)
         let normalizedPriority = min(max(priority, 0), 9)
@@ -545,9 +546,11 @@ final class TodoViewModel {
                 dueDate: dueDate
             )
             await refresh()
+            return true
         } catch {
             items = previousItems
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -555,38 +558,40 @@ final class TodoViewModel {
         guard accessState.allowsReadWrite else { return }
 
         let itemForDeletion = items.first { $0.id == id }
+        guard let itemForDeletion else { return }
+
+        let previousItems = items
         let previousItemMetadata = itemMetadata
         let previousArchivedReminderIDs = archivedReminderIDs
         let previousDeletedItems = deletedItems
         var nextDeletedItems = deletedItems
-
-        if let itemForDeletion {
-            nextDeletedItems.insert(
-                DeletedTodoItem(
-                    id: itemForDeletion.id,
-                    title: itemForDeletion.title,
-                    notes: itemForDeletion.notes,
-                    groupID: itemForDeletion.groupID,
-                    sectionID: itemForDeletion.sectionID,
-                    sortOrder: itemForDeletion.sortOrder,
-                    wasCompleted: itemForDeletion.isCompleted,
-                    priority: itemForDeletion.priority,
-                    dueDate: itemForDeletion.dueDate,
-                    deletedAt: Date(),
-                    reminderListIdentifier: itemForDeletion.reminderListIdentifier,
-                    reminderListTitle: itemForDeletion.reminderListTitle
-                ),
-                at: 0
-            )
-        }
+        nextDeletedItems.insert(
+            DeletedTodoItem(
+                id: itemForDeletion.id,
+                title: itemForDeletion.title,
+                notes: itemForDeletion.notes,
+                groupID: itemForDeletion.groupID,
+                sectionID: itemForDeletion.sectionID,
+                sortOrder: itemForDeletion.sortOrder,
+                wasCompleted: itemForDeletion.isCompleted,
+                priority: itemForDeletion.priority,
+                dueDate: itemForDeletion.dueDate,
+                deletedAt: Date(),
+                reminderListIdentifier: itemForDeletion.reminderListIdentifier,
+                reminderListTitle: itemForDeletion.reminderListTitle
+            ),
+            at: 0
+        )
 
         var nextItemMetadata = itemMetadata
         nextItemMetadata[id] = nil
         var nextArchivedReminderIDs = archivedReminderIDs
         nextArchivedReminderIDs.remove(id)
-        var didSaveDeletedMetadata = false
+        var didDeleteSystemReminder = false
 
         do {
+            try reminderStore.deleteReminder(id: id)
+            didDeleteSystemReminder = true
             try saveMetadata(
                 makeMetadata(
                     itemMetadata: nextItemMetadata,
@@ -594,28 +599,37 @@ final class TodoViewModel {
                     deletedItems: nextDeletedItems
                 )
             )
-            didSaveDeletedMetadata = true
 
             itemMetadata = nextItemMetadata
             archivedReminderIDs = nextArchivedReminderIDs
             deletedItems = nextDeletedItems
+            items.removeAll { $0.id == id }
 
-            try reminderStore.deleteReminder(id: id)
             await refresh()
         } catch {
+            items = previousItems
             itemMetadata = previousItemMetadata
             archivedReminderIDs = previousArchivedReminderIDs
             deletedItems = previousDeletedItems
-            applyMetadataToCurrentItems()
 
-            if didSaveDeletedMetadata {
-                try? saveMetadata(
-                    makeMetadata(
-                        itemMetadata: previousItemMetadata,
-                        archivedReminderIDs: previousArchivedReminderIDs,
-                        deletedItems: previousDeletedItems
-                    )
+            if didDeleteSystemReminder,
+               let restoredSnapshot = try? reminderStore.createReminder(
+                   title: itemForDeletion.title,
+                   isCompleted: itemForDeletion.isCompleted,
+                   notes: itemForDeletion.notes,
+                   priority: itemForDeletion.priority,
+                   dueDate: itemForDeletion.dueDate,
+                   calendarIdentifier: itemForDeletion.reminderListIdentifier
+               ) {
+                restoreDeletedSystemReminder(
+                    originalID: id,
+                    snapshot: restoredSnapshot,
+                    previousItem: itemForDeletion,
+                    previousMetadata: previousItemMetadata[id],
+                    wasArchived: previousArchivedReminderIDs.contains(id)
                 )
+            } else {
+                applyMetadataToCurrentItems()
             }
 
             errorMessage = error.localizedDescription
@@ -635,12 +649,65 @@ final class TodoViewModel {
         persistMetadata()
     }
 
+    @discardableResult
+    func moveTodo(id: String, toReminderList identifier: String?) async -> Bool {
+        guard accessState.allowsReadWrite,
+              let destination = reminderLists.first(where: { $0.identifier == identifier }),
+              destination.identifier != nil,
+              let item = items.first(where: { $0.id == id }) else { return false }
+
+        let previousItems = items
+        let previousItemMetadata = itemMetadata
+        let previousArchivedReminderIDs = archivedReminderIDs
+        let previousDeletedItems = deletedItems
+        let previousReminderListIdentifier = item.reminderListIdentifier
+        var movedReminderID: String?
+
+        do {
+            let movedSnapshot = try reminderStore.moveReminder(id: id, toCalendarIdentifier: identifier)
+            movedReminderID = movedSnapshot.id
+
+            applyMovedReminderSnapshot(
+                movedSnapshot,
+                originalID: id,
+                previousItem: item,
+                destination: destination
+            )
+
+            try saveMetadata(makeMetadata())
+            await refresh()
+            return true
+        } catch {
+            items = previousItems
+            itemMetadata = previousItemMetadata
+            archivedReminderIDs = previousArchivedReminderIDs
+            deletedItems = previousDeletedItems
+            if let movedReminderID {
+                _ = try? reminderStore.moveReminder(
+                    id: movedReminderID,
+                    toCalendarIdentifier: previousReminderListIdentifier
+                )
+            }
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     func archiveTodo(id: String) {
         guard items.contains(where: { $0.id == id }) else { return }
 
+        let previousItems = items
+        let previousArchivedReminderIDs = archivedReminderIDs
         archivedReminderIDs.insert(id)
         applyMetadataToCurrentItems()
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            items = previousItems
+            archivedReminderIDs = previousArchivedReminderIDs
+            errorMessage = error.localizedDescription
+        }
     }
 
     func moveVisibleItems(from source: IndexSet, to destination: Int) {
@@ -740,13 +807,27 @@ final class TodoViewModel {
     }
 
     func removeDeletedPermanently(id: String) {
+        let previousDeletedItems = deletedItems
         deletedItems.removeAll { $0.id == id }
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            deletedItems = previousDeletedItems
+            errorMessage = error.localizedDescription
+        }
     }
 
     func emptyRecentlyDeleted() {
+        let previousDeletedItems = deletedItems
         deletedItems.removeAll()
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            deletedItems = previousDeletedItems
+            errorMessage = error.localizedDescription
+        }
     }
 
     func addGroup() {
@@ -1001,6 +1082,8 @@ final class TodoViewModel {
     }
 
     func archiveCompletedInSelectedGroup() {
+        let previousItems = items
+        let previousArchivedReminderIDs = archivedReminderIDs
         let ids = items.compactMap { item -> String? in
             switch selectedScope {
             case .all, .completed:
@@ -1021,21 +1104,46 @@ final class TodoViewModel {
         }
 
         applyMetadataToCurrentItems()
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            items = previousItems
+            archivedReminderIDs = previousArchivedReminderIDs
+            errorMessage = error.localizedDescription
+        }
     }
 
     func restoreArchived(id: String) {
+        let previousItems = items
+        let previousArchivedReminderIDs = archivedReminderIDs
         archivedReminderIDs.remove(id)
         applyMetadataToCurrentItems()
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            items = previousItems
+            archivedReminderIDs = previousArchivedReminderIDs
+            errorMessage = error.localizedDescription
+        }
     }
 
     func restoreAllArchived() {
         guard case .archived = selectedScope else { return }
 
+        let previousItems = items
+        let previousArchivedReminderIDs = archivedReminderIDs
         archivedReminderIDs.removeAll()
         applyMetadataToCurrentItems()
-        persistMetadata()
+
+        do {
+            try saveMetadata(makeMetadata())
+        } catch {
+            items = previousItems
+            archivedReminderIDs = previousArchivedReminderIDs
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func observeEventStoreChanges() {
@@ -1183,6 +1291,133 @@ final class TodoViewModel {
         }
 
         items.sort(by: itemSort)
+    }
+
+    private func applyMovedReminderSnapshot(
+        _ snapshot: ReminderSnapshot,
+        originalID: String,
+        previousItem: TodoItem,
+        destination: ReminderListOption
+    ) {
+        let previousMetadata = itemMetadata[originalID] ?? TodoItemMetadata(
+            groupID: previousItem.groupID,
+            sectionID: previousItem.sectionID,
+            sortOrder: previousItem.sortOrder,
+            externalID: previousItem.externalID
+        )
+        let movedMetadata = TodoItemMetadata(
+            groupID: previousMetadata.groupID,
+            sectionID: validSectionIDAfterMovingReminderList(
+                previousMetadata.sectionID,
+                groupID: previousMetadata.groupID,
+                destinationIdentifier: destination.identifier
+            ),
+            sortOrder: previousMetadata.sortOrder,
+            externalID: snapshot.externalID
+        )
+
+        if snapshot.id != originalID {
+            itemMetadata[originalID] = nil
+            if archivedReminderIDs.remove(originalID) != nil {
+                archivedReminderIDs.insert(snapshot.id)
+            }
+        }
+        itemMetadata[snapshot.id] = movedMetadata
+
+        let movedItem = todoItem(
+            from: snapshot,
+            metadata: movedMetadata,
+            isArchived: archivedReminderIDs.contains(snapshot.id),
+            fallbackReminderListIdentifier: destination.identifier,
+            fallbackReminderListTitle: destination.title
+        )
+
+        if let index = items.firstIndex(where: { $0.id == originalID }) {
+            items[index] = movedItem
+        } else {
+            items.append(movedItem)
+        }
+        items.sort(by: itemSort)
+    }
+
+    private func restoreDeletedSystemReminder(
+        originalID: String,
+        snapshot: ReminderSnapshot,
+        previousItem: TodoItem,
+        previousMetadata: TodoItemMetadata?,
+        wasArchived: Bool
+    ) {
+        let restoredMetadata = TodoItemMetadata(
+            groupID: previousMetadata?.groupID ?? previousItem.groupID,
+            sectionID: previousMetadata?.sectionID ?? previousItem.sectionID,
+            sortOrder: previousMetadata?.sortOrder ?? previousItem.sortOrder,
+            externalID: snapshot.externalID
+        )
+
+        if snapshot.id != originalID {
+            itemMetadata[originalID] = nil
+            archivedReminderIDs.remove(originalID)
+        }
+        itemMetadata[snapshot.id] = restoredMetadata
+
+        if wasArchived {
+            archivedReminderIDs.insert(snapshot.id)
+        }
+
+        items.removeAll { $0.id == originalID || $0.id == snapshot.id }
+        items.append(
+            todoItem(
+                from: snapshot,
+                metadata: restoredMetadata,
+                isArchived: wasArchived,
+                fallbackReminderListIdentifier: previousItem.reminderListIdentifier,
+                fallbackReminderListTitle: previousItem.reminderListTitle
+            )
+        )
+        items.sort(by: itemSort)
+    }
+
+    private func todoItem(
+        from snapshot: ReminderSnapshot,
+        metadata: TodoItemMetadata,
+        isArchived: Bool,
+        fallbackReminderListIdentifier: String?,
+        fallbackReminderListTitle: String?
+    ) -> TodoItem {
+        TodoItem(
+            id: snapshot.id,
+            externalID: snapshot.externalID,
+            title: snapshot.title,
+            notes: snapshot.notes,
+            isCompleted: snapshot.isCompleted,
+            priority: snapshot.priority,
+            dueDate: snapshot.dueDate,
+            groupID: metadata.groupID,
+            sectionID: metadata.sectionID,
+            sortOrder: metadata.sortOrder,
+            isArchived: isArchived,
+            creationDate: snapshot.creationDate,
+            lastModifiedDate: snapshot.lastModifiedDate,
+            reminderListIdentifier: snapshot.reminderListIdentifier ?? fallbackReminderListIdentifier,
+            reminderListTitle: snapshot.reminderListTitle ?? fallbackReminderListTitle
+        )
+    }
+
+    private func validSectionIDAfterMovingReminderList(
+        _ sectionID: String?,
+        groupID: String,
+        destinationIdentifier: String?
+    ) -> String? {
+        guard let sectionID else { return nil }
+
+        var allowedScopeIDs = [sectionScopeID(forGroupID: groupID)]
+        if let destinationIdentifier {
+            allowedScopeIDs.append(sectionScopeID(forReminderListID: destinationIdentifier))
+        }
+
+        return sections.contains { section in
+            section.id == sectionID && allowedScopeIDs.contains(section.scopeID)
+        } ? sectionID : nil
     }
 
     private func nextSortOrder(in groupID: String) -> Double {
