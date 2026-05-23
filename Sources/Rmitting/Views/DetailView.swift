@@ -12,31 +12,33 @@ struct DetailView: View {
             Color(nsColor: .textBackgroundColor)
                 .ignoresSafeArea()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    DetailTopHeader(
-                        title: model.currentTitle,
-                        count: displayCount,
-                        tint: titleTint
-                    )
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        DetailTopHeader(
+                            title: model.currentTitle,
+                            count: displayCount,
+                            tint: titleTint
+                        )
 
-                    if !isDeletedScope {
-                        DetailSectionHeader(tint: titleTint)
+                        if !isDeletedScope {
+                            DetailSectionHeader(tint: titleTint)
+                        }
+
+                        detailContent(emptyStateHeight: emptyStateHeight(in: geometry.size.height))
                     }
-
-                    detailContent
+                    .padding(.horizontal, 28)
+                    .padding(.top, 20)
+                    .padding(.bottom, 32)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 20)
-                .padding(.bottom, 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .navigationTitle("")
     }
 
     @ViewBuilder
-    private var detailContent: some View {
+    private func detailContent(emptyStateHeight: CGFloat) -> some View {
         @Bindable var model = model
 
         if hasNoSearchResults {
@@ -45,21 +47,21 @@ struct DetailView: View {
                 systemImage: "magnifyingglass",
                 subtitle: "未找到“\(searchQuery)”"
             )
-            .frame(minHeight: 360)
+            .frame(minHeight: emptyStateHeight)
         } else if isDeletedScope && filteredDeletedItems.isEmpty {
             CenteredEmptyState(
                 title: "没有最近删除项目",
                 systemImage: "trash",
                 subtitle: "最近删除"
             )
-            .frame(minHeight: 360)
+            .frame(minHeight: emptyStateHeight)
         } else if shouldShowEmptyState {
             CenteredEmptyState(
                 title: emptyTitle,
                 systemImage: emptySystemImage,
                 subtitle: model.currentTitle
             )
-            .frame(minHeight: 360)
+            .frame(minHeight: emptyStateHeight)
         } else if isDeletedScope {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(filteredDeletedItems) { item in
@@ -87,6 +89,10 @@ struct DetailView: View {
                 }
             }
         }
+    }
+
+    private func emptyStateHeight(in availableHeight: CGFloat) -> CGFloat {
+        max(360, availableHeight - 138)
     }
 
     private var isDeletedScope: Bool {
