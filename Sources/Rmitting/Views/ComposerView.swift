@@ -2,19 +2,31 @@ import SwiftUI
 
 struct ComposerView: View {
     @Binding var newTitle: String
+    let onFocus: () -> Void
+
+    init(newTitle: Binding<String>, onFocus: @escaping () -> Void = {}) {
+        _newTitle = newTitle
+        self.onFocus = onFocus
+    }
 
     var body: some View {
-        ReminderComposerInput(title: $newTitle, sectionID: nil)
+        ReminderComposerInput(title: $newTitle, sectionID: nil, onFocus: onFocus)
     }
 }
 
 struct SectionComposerView: View {
     let sectionID: String?
+    let onFocus: () -> Void
 
     @State private var title = ""
 
+    init(sectionID: String?, onFocus: @escaping () -> Void = {}) {
+        self.sectionID = sectionID
+        self.onFocus = onFocus
+    }
+
     var body: some View {
-        ReminderComposerInput(title: $title, sectionID: sectionID)
+        ReminderComposerInput(title: $title, sectionID: sectionID, onFocus: onFocus)
     }
 }
 
@@ -22,6 +34,7 @@ private struct ReminderComposerInput: View {
     @Environment(TodoViewModel.self) private var model
     @Binding var title: String
     let sectionID: String?
+    let onFocus: () -> Void
 
     @FocusState private var isTitleFocused: Bool
 
@@ -46,10 +59,12 @@ private struct ReminderComposerInput: View {
         .listRowSeparator(.hidden)
         .contentShape(Rectangle())
         .onTapGesture {
+            onFocus()
             isTitleFocused = true
         }
         .onChange(of: model.newTodoFocusToken) { _, _ in
             guard model.newTodoFocusSectionID == sectionID else { return }
+            onFocus()
             isTitleFocused = true
         }
     }

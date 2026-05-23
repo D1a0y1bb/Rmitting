@@ -4,11 +4,17 @@ struct ContentView: View {
     @Environment(TodoViewModel.self) private var model
     @State private var isConfirmingEmptyRecentlyDeleted = false
     @State private var isAddingSection = false
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var autoCollapsedSidebar = false
+    @State private var applyingSidebarPolicy = false
+    @State private var windowWidth: CGFloat = 0
+
+    private let layoutPolicy = MainWindowLayoutPolicy()
 
     var body: some View {
         @Bindable var model = model
 
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
                 .disabled(!model.accessState.allowsReadWrite)
@@ -23,6 +29,8 @@ struct ContentView: View {
         }
         .searchable(text: $model.searchText, placement: .toolbar, prompt: "搜索")
         .toolbar {
+            ToolbarSpacer(.flexible, placement: .primaryAction)
+
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.accessState.allowsReadWrite {
                     ShareLink(
@@ -52,17 +60,7 @@ struct ContentView: View {
                     }
                     .help("添加待办")
                     .disabled(!model.canStartTodoCreationInCurrentContext)
-                }
 
-                Button {
-                    Task { await model.refresh() }
-                } label: {
-                    Label("刷新", systemImage: "arrow.clockwise")
-                }
-                .help("刷新")
-                .disabled(!model.accessState.allowsReadWrite || model.isLoading)
-
-                if model.accessState.allowsReadWrite {
                     if case .deleted = model.selectedScope {
                         Button {
                             isConfirmingEmptyRecentlyDeleted = true
@@ -72,25 +70,6 @@ struct ContentView: View {
                         .help("清空最近删除")
                         .disabled(model.deletedItems.isEmpty)
                     } else {
-                        Toggle(
-                            isOn: Binding(
-                                get: { model.showCompleted },
-                                set: { model.setShowCompleted($0) }
-                            )
-                        ) {
-                            Label("显示已完成", systemImage: model.showCompleted ? "checkmark.square.fill" : "checkmark.square")
-                        }
-                        .toggleStyle(.button)
-                        .help(model.showCompleted ? "隐藏已完成" : "显示已完成")
-
-                        Button {
-                            model.archiveCompletedInSelectedGroup()
-                        } label: {
-                            Label("归档完成项", systemImage: "archivebox")
-                        }
-                        .help("归档完成项")
-                        .disabled(!model.canArchiveCompletedInCurrentScope)
-
                         if model.canRestoreArchivedInCurrentScope {
                             Button {
                                 model.restoreAllArchived()
@@ -114,9 +93,21 @@ struct ContentView: View {
                 .help("置顶")
             }
         }
+        .navigationSplitViewStyle(.balanced)
         .navigationTitle(AppIdentity.displayName)
+        .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .background(Color(nsColor: .textBackgroundColor).ignoresSafeArea())
+        .background(WindowWidthObserver { width in
+            updateWindowWidth(width)
+        })
         .background(ToolbarCustomizationDisabler().frame(width: 0, height: 0))
+        .onAppear {
+            applySidebarPolicy(windowWidth: windowWidth)
+        }
+        .onChange(of: columnVisibility) { _, visibility in
+            handleSidebarVisibilityChange(visibility)
+        }
         .safeAreaInset(edge: .top) {
             if let errorMessage = model.errorMessage {
                 ErrorBanner(message: errorMessage) {
@@ -149,6 +140,50 @@ struct ContentView: View {
                 }
             )
         }
+    }
+
+    private var sidebarCollapsed: Bool {
+        columnVisibility == .detailOnly
+    }
+
+    private func applySidebarPolicy(windowWidth: CGFloat) {
+        switch layoutPolicy.sidebarAction(
+            windowWidth: windowWidth,
+            sidebarCollapsed: sidebarCollapsed,
+            autoCollapsedSidebar: autoCollapsedSidebar
+        ) {
+        case .keep:
+            break
+        case .collapse:
+            autoCollapsedSidebar = true
+            applyingSidebarPolicy = true
+            columnVisibility = .detailOnly
+        case .restore:
+            autoCollapsedSidebar = false
+            applyingSidebarPolicy = true
+            columnVisibility = .all
+        }
+    }
+
+    private func updateWindowWidth(_ width: CGFloat) {
+        guard width > 0, abs(width - windowWidth) >= 1 else {
+            return
+        }
+
+        windowWidth = width
+        applySidebarPolicy(windowWidth: width)
+    }
+
+    private func handleSidebarVisibilityChange(_ visibility: NavigationSplitViewVisibility) {
+        if applyingSidebarPolicy {
+            applyingSidebarPolicy = false
+            return
+        }
+
+        if visibility == .detailOnly || visibility == .all {
+            autoCollapsedSidebar = false
+        }
+        applySidebarPolicy(windowWidth: windowWidth)
     }
 }
 

@@ -35,6 +35,15 @@ struct DetailView: View {
                 }
             }
         }
+        .onChange(of: model.selectedScope) { _, _ in
+            clearSelection()
+        }
+        .onChange(of: model.newTodoFocusToken) { _, _ in
+            clearSelection()
+        }
+        .onChange(of: searchText) { _, _ in
+            clearSelection()
+        }
     }
 
     @ViewBuilder
@@ -77,7 +86,7 @@ struct DetailView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 if model.canAddTodoInCurrentScope && !isSearching {
-                    ComposerView(newTitle: $model.newTitle)
+                    ComposerView(newTitle: $model.newTitle, onFocus: clearSelection)
                 }
 
                 ForEach(filteredItems) { item in
@@ -87,7 +96,12 @@ struct DetailView: View {
                         TodoRowView(
                             item: item,
                             isSelected: selectedTodoID == item.id,
-                            onSelect: { selectedTodoID = item.id }
+                            onSelect: { selectedTodoID = item.id },
+                            onHoverChanged: { hovering in
+                                if !hovering && selectedTodoID == item.id {
+                                    clearSelection()
+                                }
+                            }
                         )
                     }
                 }
@@ -268,7 +282,7 @@ struct DetailView: View {
 
             if !collapsedSectionIDs.contains(bucket.id) {
                 if !isSearching {
-                    SectionComposerView(sectionID: bucket.section?.id)
+                    SectionComposerView(sectionID: bucket.section?.id, onFocus: clearSelection)
                 }
 
                 ForEach(bucket.items) { item in
@@ -295,7 +309,12 @@ struct DetailView: View {
             TodoRowView(
                 item: item,
                 isSelected: selectedTodoID == item.id,
-                onSelect: { selectedTodoID = item.id }
+                onSelect: { selectedTodoID = item.id },
+                onHoverChanged: { hovering in
+                    if !hovering && selectedTodoID == item.id {
+                        clearSelection()
+                    }
+                }
             )
         }
     }
@@ -304,7 +323,12 @@ struct DetailView: View {
         TodoRowView(
             item: item,
             isSelected: selectedTodoID == item.id,
-            onSelect: { selectedTodoID = item.id }
+            onSelect: { selectedTodoID = item.id },
+            onHoverChanged: { hovering in
+                if !hovering && selectedTodoID == item.id {
+                    clearSelection()
+                }
+            }
         )
             .draggable(item.id)
             .dropDestination(for: String.self) { draggedIDs, _ in
@@ -312,6 +336,10 @@ struct DetailView: View {
                 model.moveVisibleItem(id: draggedID, before: item.id)
                 return true
             }
+    }
+
+    private func clearSelection() {
+        selectedTodoID = nil
     }
 }
 

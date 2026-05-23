@@ -51,6 +51,11 @@ struct SettingsView: View {
                     )
                 )
 
+                Button("归档当前视图已完成项") {
+                    model.archiveCompletedInSelectedGroup()
+                }
+                .disabled(!model.accessState.allowsReadWrite || !model.canArchiveCompletedInCurrentScope)
+
                 Button("重置窗口位置") {
                     resetMainWindowPosition()
                 }

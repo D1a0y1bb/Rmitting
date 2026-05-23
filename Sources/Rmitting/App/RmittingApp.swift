@@ -37,32 +37,10 @@ struct RmittingApp: App {
             }
 
             CommandMenu("待办") {
-                Button("刷新") {
-                    Task { await model.refresh() }
-                }
-                .keyboardShortcut("r", modifiers: [.command])
-                .disabled(!model.accessState.allowsReadWrite || model.isLoading)
-
-                Divider()
-
                 Button(model.isPinned ? "取消置顶" : "置顶窗口") {
                     model.setPinned(!model.isPinned)
                 }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
-
-                Button(model.showCompleted ? "隐藏已完成" : "显示已完成") {
-                    model.setShowCompleted(!model.showCompleted)
-                }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(!model.accessState.allowsReadWrite)
-
-                Divider()
-
-                Button("归档完成项") {
-                    model.archiveCompletedInSelectedGroup()
-                }
-                .keyboardShortcut("a", modifiers: [.command, .shift])
-                .disabled(!model.accessState.allowsReadWrite || !model.canArchiveCompletedInCurrentScope)
             }
         }
 
