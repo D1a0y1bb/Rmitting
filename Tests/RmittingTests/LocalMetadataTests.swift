@@ -7,6 +7,48 @@ import Foundation
 import XCTest
 
 final class LocalMetadataTests: XCTestCase {
+    func testDefaultSidebarLayoutPolicyRestoresNearNativeCompactWidth() {
+        let policy = MainWindowLayoutPolicy()
+
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 719,
+                sidebarCollapsed: true,
+                autoCollapsedSidebar: true
+            ),
+            .keep
+        )
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 720,
+                sidebarCollapsed: true,
+                autoCollapsedSidebar: true
+            ),
+            .restore
+        )
+    }
+
+    func testDefaultSidebarLayoutPolicyCollapsesBelowCompactWidth() {
+        let policy = MainWindowLayoutPolicy()
+
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 680,
+                sidebarCollapsed: false,
+                autoCollapsedSidebar: false
+            ),
+            .collapse
+        )
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 681,
+                sidebarCollapsed: false,
+                autoCollapsedSidebar: false
+            ),
+            .keep
+        )
+    }
+
     func testSidebarLayoutPolicyCollapsesVisibleSidebarInNarrowWindow() {
         let policy = MainWindowLayoutPolicy(collapseWidth: 820, restoreWidth: 940)
 

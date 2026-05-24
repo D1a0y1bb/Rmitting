@@ -1,7 +1,10 @@
 import SwiftUI
 
+private let sidebarVisibilityAnimation = Animation.smooth(duration: 0.28, extraBounce: 0)
+
 struct ContentView: View {
     @Environment(TodoViewModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isConfirmingEmptyRecentlyDeleted = false
     @State private var isAddingSection = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -176,6 +179,20 @@ struct ContentView: View {
     }
 
     private func applySidebarVisibilityPolicy(_ update: () -> Void) {
+        if reduceMotion {
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                update()
+            }
+        } else {
+            withAnimation(sidebarVisibilityAnimation) {
+                update()
+            }
+        }
+    }
+
+    private func applySidebarVisibilityWithoutAnimation(_ update: () -> Void) {
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -210,8 +227,10 @@ struct ContentView: View {
             autoCollapsedSidebar = false
             manuallyExpandedSidebarInCompactWidth = false
         case .all, .doubleColumn:
-            autoCollapsedSidebar = false
-            manuallyExpandedSidebarInCompactWidth = windowWidth < layoutPolicy.restoreWidth
+            applySidebarVisibilityWithoutAnimation {
+                autoCollapsedSidebar = false
+                manuallyExpandedSidebarInCompactWidth = windowWidth < layoutPolicy.restoreWidth
+            }
         default:
             break
         }

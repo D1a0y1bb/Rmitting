@@ -8,8 +8,8 @@ struct MainWindowLayoutPolicy {
         case restore
     }
 
-    var collapseWidth: CGFloat = 820
-    var restoreWidth: CGFloat = 940
+    var collapseWidth: CGFloat = 680
+    var restoreWidth: CGFloat = 720
 
     func sidebarAction(
         windowWidth: CGFloat,
