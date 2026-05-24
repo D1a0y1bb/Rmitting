@@ -184,7 +184,7 @@ final class TodoViewModel {
     }
 
     var sidebarReminderLists: [ReminderListOption] {
-        []
+        reminderLists.filter { $0.identifier != nil }
     }
 
     var currentShareText: String {
@@ -293,7 +293,7 @@ final class TodoViewModel {
     }
 
     var selectedReminderListTitle: String {
-        reminderLists.first(where: { $0.isDefault })?.title ?? AppIdentity.defaultReminderListName
+        reminderLists.first(where: { $0.isDefault })?.title ?? ReminderListOption.rmittingDefault.title
     }
 
     var reminderListsSummary: String {
@@ -1182,32 +1182,40 @@ final class TodoViewModel {
         }
 
         do {
-            let defaultList = try resolvedManagedReminderList()
-            var lists = try reminderStore.availableReminderLists()
-            if !lists.contains(where: { $0.identifier == defaultList.identifier }) {
-                lists.append(defaultList)
-            }
-            reminderLists = lists.map { list in
-                ReminderListOption(
-                    identifier: list.identifier,
-                    title: list.title,
-                    isDefault: list.identifier == defaultList.identifier
-                )
-            }
-            .sorted { lhs, rhs in
-                if lhs.isDefault != rhs.isDefault {
-                    return lhs.isDefault
-                }
+            let lists = try reminderStore.availableReminderLists()
+            let availableIdentifiers = Set(lists.compactMap(\.identifier))
 
-                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
-            }
-
-            if reminderListIdentifier != defaultList.identifier {
+            if let identifier = reminderListIdentifier,
+               !availableIdentifiers.contains(identifier) {
                 let previousState = captureMetadataMutationState()
-                reminderListIdentifier = defaultList.identifier
-                reminderStore.setCalendarIdentifier(defaultList.identifier)
+                reminderListIdentifier = nil
+                reminderStore.setCalendarIdentifier(nil)
                 persistMetadata(revertingTo: previousState)
             }
+
+            reminderLists = ([.rmittingDefault] + lists)
+                .map { list in
+                    ReminderListOption(
+                        identifier: list.identifier,
+                        title: list.title,
+                        isDefault: list.identifier == reminderListIdentifier
+                    )
+                }
+                .sorted { lhs, rhs in
+                    if lhs.isDefault != rhs.isDefault {
+                        return lhs.isDefault
+                    }
+
+                    if lhs.identifier == nil {
+                        return true
+                    }
+
+                    if rhs.identifier == nil {
+                        return false
+                    }
+
+                    return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+                }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1932,16 +1940,6 @@ final class TodoViewModel {
         }
 
         return TodoGroup.inbox.id
-    }
-
-    private func resolvedManagedReminderList() throws -> ReminderListOption {
-        do {
-            return try reminderStore.resolvedReminderList()
-        } catch ReminderStoreError.reminderListNotFound {
-            reminderListIdentifier = nil
-            reminderStore.setCalendarIdentifier(nil)
-            return try reminderStore.resolvedReminderList()
-        }
     }
 
     private func slug(for name: String) -> String {

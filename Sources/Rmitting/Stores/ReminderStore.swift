@@ -35,7 +35,6 @@ final class ReminderStore {
     private let requestFullAccessToReminders: (@escaping @Sendable (Bool, Error?) -> Void) -> Void
     private let delayedAccessCheckDelayNanoseconds: UInt64
     private let canReadReminderCalendarsAfterPromptOverride: (() -> Bool)?
-    private let defaultCalendarName = AppIdentity.defaultReminderListName
     private var configuredCalendarIdentifier: String?
     private var cachedCalendarIdentifier: String?
 
@@ -125,15 +124,16 @@ final class ReminderStore {
 
     func availableReminderLists() throws -> [ReminderListOption] {
         eventStore.refreshSourcesIfNecessary()
-        let defaultCalendar = try ensureReminderCalendar()
         let calendars = writableReminderCalendars()
+        let defaultCalendarIdentifier = configuredCalendarIdentifier ??
+            eventStore.defaultCalendarForNewReminders()?.calendarIdentifier
 
         return calendars
             .map { calendar in
                 ReminderListOption(
                     identifier: calendar.calendarIdentifier,
                     title: calendar.title,
-                    isDefault: calendar.calendarIdentifier == defaultCalendar.calendarIdentifier
+                    isDefault: calendar.calendarIdentifier == defaultCalendarIdentifier
                 )
             }
             .sorted { lhs, rhs in
@@ -295,30 +295,15 @@ final class ReminderStore {
             return calendar
         }
 
-        if let existingCalendar = existingManagedCalendar() {
-            cachedCalendarIdentifier = existingCalendar.calendarIdentifier
-            return existingCalendar
+        if let defaultCalendar = eventStore.defaultCalendarForNewReminders(),
+           isWritableReminderCalendar(defaultCalendar) {
+            cachedCalendarIdentifier = defaultCalendar.calendarIdentifier
+            return defaultCalendar
         }
 
-        let candidateSources = reminderSources()
-        var lastError: Error?
-
-        for source in candidateSources {
-            let calendar = EKCalendar(for: .reminder, eventStore: eventStore)
-            calendar.title = defaultCalendarName
-            calendar.source = source
-
-            do {
-                try eventStore.saveCalendar(calendar, commit: true)
-                cachedCalendarIdentifier = calendar.calendarIdentifier
-                return calendar
-            } catch {
-                lastError = error
-            }
-        }
-
-        if let lastError {
-            throw lastError
+        if let calendar = writableReminderCalendars().first {
+            cachedCalendarIdentifier = calendar.calendarIdentifier
+            return calendar
         }
 
         throw ReminderStoreError.noReminderSource
@@ -344,14 +329,6 @@ final class ReminderStore {
             }
     }
 
-    private func existingManagedCalendar() -> EKCalendar? {
-        return eventStore
-            .calendars(for: .reminder)
-            .first { calendar in
-                calendar.title == defaultCalendarName && isWritableReminderCalendar(calendar)
-            }
-    }
-
     private func destinationCalendar(withIdentifier identifier: String?) throws -> EKCalendar {
         guard let identifier = Self.normalizedCalendarIdentifier(identifier) else {
             return try ensureReminderCalendar()
@@ -373,20 +350,6 @@ final class ReminderStore {
         default:
             return false
         }
-    }
-
-    private func reminderSources() -> [EKSource] {
-        var sources: [EKSource] = []
-
-        if let defaultSource = eventStore.defaultCalendarForNewReminders()?.source {
-            sources.append(defaultSource)
-        }
-
-        for source in eventStore.sources where !sources.contains(where: { $0.sourceIdentifier == source.sourceIdentifier }) {
-            sources.append(source)
-        }
-
-        return sources
     }
 
     private func reminder(with id: String) throws -> EKReminder {

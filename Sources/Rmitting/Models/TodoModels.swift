@@ -84,7 +84,7 @@ struct ReminderListOption: Identifiable, Equatable, Hashable, Sendable {
 
     static let rmittingDefault = ReminderListOption(
         identifier: nil,
-        title: "\(AppIdentity.displayName)（默认）",
+        title: "系统默认",
         isDefault: true
     )
 
@@ -390,9 +390,11 @@ struct LocalMetadata: Codable, Equatable {
             groups.insert(.inbox, at: 0)
         }
 
-        if let index = groups.firstIndex(where: { $0.id == TodoGroup.inbox.id }),
-           groups[index].name == "Inbox" || groups[index].name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            groups[index].name = TodoGroup.inbox.name
+        if let index = groups.firstIndex(where: { $0.id == TodoGroup.inbox.id }) {
+            let inboxName = groups[index].name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ["Inbox", "收件箱", "Rmitting"].contains(inboxName) || inboxName.isEmpty {
+                groups[index].name = TodoGroup.inbox.name
+            }
         }
 
         if !groups.contains(where: { $0.id == preferences.selectedGroupID }) {

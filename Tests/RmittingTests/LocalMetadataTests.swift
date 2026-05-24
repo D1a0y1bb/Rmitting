@@ -317,33 +317,59 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     func testRepairLocalizesLegacyInboxName() {
-        var metadata = LocalMetadata(
-            version: 1,
-            groups: [TodoGroup(id: TodoGroup.inbox.id, name: "Inbox")],
-            items: [:],
-            archivedReminderIDs: [],
-            deletedItems: [],
-            preferences: .defaults
-        )
+        for legacyName in ["Inbox", "收件箱", "Rmitting", ""] {
+            var metadata = LocalMetadata(
+                version: 1,
+                groups: [TodoGroup(id: TodoGroup.inbox.id, name: legacyName)],
+                items: [:],
+                archivedReminderIDs: [],
+                deletedItems: [],
+                preferences: .defaults
+            )
 
-        metadata.repair()
+            metadata.repair()
 
-        XCTAssertEqual(metadata.groups.first?.name, "临时汇总")
+            XCTAssertEqual(metadata.groups.first?.name, "临时汇总")
+        }
     }
 
     @MainActor
-    func testSidebarReminderListsAreHiddenFromMainSidebar() throws {
+    func testSidebarReminderListsExposeAppleReminderLists() throws {
         let (directory, _, model) = try makeModel(metadata: .empty)
         defer {
             try? FileManager.default.removeItem(at: directory)
         }
 
         model.reminderLists = [
-            ReminderListOption(identifier: "managed", title: "Rmitting", isDefault: true),
+            ReminderListOption(identifier: nil, title: "系统默认", isDefault: true),
             ReminderListOption(identifier: "apple", title: "提醒事项", isDefault: false)
         ]
 
-        XCTAssertEqual(model.sidebarReminderLists, [])
+        XCTAssertEqual(
+            model.sidebarReminderLists,
+            [ReminderListOption(identifier: "apple", title: "提醒事项", isDefault: false)]
+        )
+    }
+
+    @MainActor
+    func testLoadReminderListsUsesExistingAppleListsWithoutResolvingManagedList() throws {
+        let reminderStore = TestReminderStore()
+        reminderStore.availableLists = [
+            ReminderListOption(identifier: "apple", title: "提醒事项", isDefault: false),
+            ReminderListOption(identifier: "work", title: "工作", isDefault: false)
+        ]
+        let (directory, _, model) = try makeModel(metadata: .empty, reminderStore: reminderStore)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.accessState = .granted
+        model.loadReminderLists()
+
+        XCTAssertEqual(reminderStore.resolvedReminderListCallCount, 0)
+        XCTAssertNil(model.reminderListIdentifier)
+        XCTAssertTrue(model.reminderLists.contains(ReminderListOption(identifier: nil, title: "系统默认", isDefault: true)))
+        XCTAssertEqual(Set(model.sidebarReminderLists.map(\.title)), ["提醒事项", "工作"])
     }
 
     func testRepairDropsInvalidAndDuplicateSections() {
@@ -2083,6 +2109,8 @@ final class LocalMetadataTests: XCTestCase {
         var moveError: Error?
         var onDeleteAttempt: (() -> Void)?
         var onFetchReminders: (() -> Void)?
+        var availableLists: [ReminderListOption]?
+        var resolvedReminderListCallCount = 0
         private var calendarIdentifier: String?
 
         func requestAccess() async -> ReminderAccessState {
@@ -2098,11 +2126,16 @@ final class LocalMetadataTests: XCTestCase {
         }
 
         func resolvedReminderList() throws -> ReminderListOption {
-            ReminderListOption(identifier: calendarIdentifier, title: AppIdentity.defaultReminderListName, isDefault: true)
+            resolvedReminderListCallCount += 1
+            return ReminderListOption(identifier: calendarIdentifier, title: AppIdentity.defaultReminderListName, isDefault: true)
         }
 
         func availableReminderLists() throws -> [ReminderListOption] {
-            [try resolvedReminderList()]
+            if let availableLists {
+                return availableLists
+            }
+
+            return [try resolvedReminderList()]
         }
 
         func fetchReminders() async throws -> [ReminderSnapshot] {

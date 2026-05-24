@@ -49,7 +49,7 @@ struct AccessStateView: View {
 
         switch model.accessState {
         case .unknown:
-            return "授权后会读取所有现有提醒事项列表。\(AppIdentity.displayName) 新建的项目默认写入 \(AppIdentity.defaultReminderListName) 列表。"
+            return "授权后会读取所有现有提醒事项列表。\(AppIdentity.displayName) 新建的项目默认写入系统默认提醒事项列表。"
         case .requesting:
             return "请在系统弹窗中允许完整访问。"
         case .denied:

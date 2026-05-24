@@ -122,7 +122,7 @@ struct DetailView: View {
     }
 
     private func emptyStateHeight(in availableHeight: CGFloat) -> CGFloat {
-        max(260, availableHeight - (isDeletedScope ? 242 : 310))
+        max(220, availableHeight - (isDeletedScope ? 300 : 390))
     }
 
     private var isDeletedScope: Bool {
@@ -498,7 +498,6 @@ private struct RenameSectionSheet: View {
 private struct DetailSectionHeader: View {
     @Environment(TodoViewModel.self) private var model
     let tint: Color
-    @State private var isShowingClearOptions = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -509,24 +508,21 @@ private struct DetailSectionHeader: View {
                 Text("·")
                     .foregroundStyle(.secondary)
 
-                Button("清除") {
-                    isShowingClearOptions = true
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(tint)
-                .popover(isPresented: $isShowingClearOptions, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        clearOption("超过 1 个月") {
-                            model.archiveCompletedOlderThanOneMonthInSelectedGroup()
-                        }
-
-                        clearOption("所有完成项目") {
-                            model.archiveCompletedInSelectedGroup()
-                        }
+                Menu {
+                    Button("超过 1 个月") {
+                        model.archiveCompletedOlderThanOneMonthInSelectedGroup()
                     }
-                    .padding(.vertical, 6)
-                    .frame(width: 160)
+
+                    Button("所有完成项目") {
+                        model.archiveCompletedInSelectedGroup()
+                    }
+                } label: {
+                    Text("清除")
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .foregroundStyle(tint)
             }
 
             Spacer()
@@ -537,20 +533,7 @@ private struct DetailSectionHeader: View {
             .buttonStyle(.plain)
             .foregroundStyle(tint)
         }
-        .font(.system(size: 14, weight: .regular))
+        .font(.system(size: 13, weight: .regular))
         .padding(.bottom, 2)
-    }
-
-    private func clearOption(_ title: String, action: @escaping () -> Void) -> some View {
-        Button {
-            isShowingClearOptions = false
-            action()
-        } label: {
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-        }
-        .buttonStyle(.plain)
     }
 }
