@@ -355,7 +355,7 @@ private struct DetailTopHeader: View {
 
 private enum DetailLayout {
     static let contentHorizontalPadding: CGFloat = 20
-    static let headerTopPadding: CGFloat = 52
+    static let headerTopPadding: CGFloat = 64
 }
 
 private struct CenteredEmptyState: View {
