@@ -25,7 +25,6 @@ struct TodoRowView: View {
     var body: some View {
         HStack(alignment: .center, spacing: ReminderRowMetrics.textSpacing) {
             CompletionButton(isCompleted: item.isCompleted, title: item.title) {
-                onSelect()
                 Task { await model.setCompleted(id: item.id, isCompleted: !item.isCompleted) }
             }
 
@@ -243,11 +242,17 @@ private struct CompletionButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
-                .symbolRenderingMode(isCompleted ? .palette : .monochrome)
-                .foregroundStyle(isCompleted ? Color.white : uncheckedStroke, .blue)
-                .font(.system(size: ReminderRowMetrics.controlSize, weight: .regular))
-                .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
+            ZStack {
+                Circle()
+                    .stroke(isCompleted ? .blue : uncheckedStroke, lineWidth: 1.8)
+
+                if isCompleted {
+                    Circle()
+                        .fill(.blue)
+                        .padding(1.8)
+                }
+            }
+            .frame(width: ReminderRowMetrics.controlSize, height: ReminderRowMetrics.controlSize)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)

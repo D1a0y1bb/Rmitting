@@ -5,6 +5,7 @@ struct DetailView: View {
     @Binding var searchText: String
     @State private var collapsedSectionIDs: Set<String> = []
     @State private var selectedTodoID: String?
+    @State private var activeComposerTarget: ComposerTarget?
 
     var body: some View {
         @Bindable var model = model
@@ -15,35 +16,55 @@ struct DetailView: View {
 
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        DetailTopHeader(
-                            title: model.currentTitle,
-                            count: displayCount,
-                            tint: titleTint
-                        )
+                    ZStack(alignment: .topLeading) {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                clearSelection()
+                            }
 
-                        if !isDeletedScope {
-                            DetailSectionHeader(tint: titleTint)
+                        VStack(alignment: .leading, spacing: 14) {
+                            DetailTopHeader(
+                                title: model.currentTitle,
+                                count: displayCount,
+                                tint: titleTint
+                            )
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                clearSelection()
+                            }
+
+                            if !isDeletedScope {
+                                DetailSectionHeader(tint: titleTint)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        clearSelection()
+                                    }
+                            }
+
+                            detailContent(emptyStateHeight: emptyStateHeight(in: geometry.size.height))
                         }
-
-                        detailContent(emptyStateHeight: emptyStateHeight(in: geometry.size.height))
+                        .padding(.horizontal, DetailLayout.contentHorizontalPadding)
+                        .padding(.top, DetailLayout.headerTopPadding)
+                        .padding(.bottom, 32)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, DetailLayout.contentHorizontalPadding)
-                    .padding(.top, DetailLayout.headerTopPadding)
-                    .padding(.bottom, 32)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
                 }
                 .ignoresSafeArea(.container, edges: .top)
             }
         }
         .onChange(of: model.selectedScope) { _, _ in
             clearSelection()
+            hideComposer()
         }
         .onChange(of: model.newTodoFocusToken) { _, _ in
             clearSelection()
+            showComposerForFocusRequest()
         }
         .onChange(of: searchText) { _, _ in
             clearSelection()
+            hideComposer()
         }
     }
 
@@ -52,25 +73,13 @@ struct DetailView: View {
         @Bindable var model = model
 
         if hasNoSearchResults {
-            CenteredEmptyState(
-                title: "没有搜索结果",
-                systemImage: "magnifyingglass",
-                subtitle: "未找到“\(searchQuery)”"
-            )
+            CenteredEmptyState(title: "没有提醒事项")
             .frame(minHeight: emptyStateHeight)
         } else if isDeletedScope && filteredDeletedItems.isEmpty {
-            CenteredEmptyState(
-                title: "没有最近删除项目",
-                systemImage: "trash",
-                subtitle: "最近删除"
-            )
+            CenteredEmptyState(title: "没有提醒事项")
             .frame(minHeight: emptyStateHeight)
         } else if shouldShowEmptyState {
-            CenteredEmptyState(
-                title: emptyTitle,
-                systemImage: emptySystemImage,
-                subtitle: model.currentTitle
-            )
+            CenteredEmptyState(title: "没有提醒事项")
             .frame(minHeight: emptyStateHeight)
         } else if isDeletedScope {
             VStack(alignment: .leading, spacing: 6) {
@@ -86,8 +95,8 @@ struct DetailView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                if model.canAddTodoInCurrentScope && !isSearching {
-                    ComposerView(newTitle: $model.newTitle, onFocus: clearSelection)
+                if activeComposerTarget == .root && model.canAddTodoInCurrentScope && !isSearching {
+                    ComposerView(newTitle: $model.newTitle, onFocus: clearSelection, onSave: hideComposer)
                 }
 
                 ForEach(filteredItems) { item in
@@ -139,27 +148,7 @@ struct DetailView: View {
         !isDeletedScope &&
             !isSearching &&
             filteredItems.isEmpty &&
-            !model.canAddTodoInCurrentScope
-    }
-
-    private var emptyTitle: String {
-        switch model.selectedScope {
-        case .completed:
-            "没有已完成项目"
-        case .archived:
-            "没有归档项目"
-        default:
-            "没有待办"
-        }
-    }
-
-    private var emptySystemImage: String {
-        switch model.selectedScope {
-        case .archived:
-            "archivebox"
-        default:
-            "checkmark.circle"
-        }
+            activeComposerTarget == nil
     }
 
     private var filteredItems: [TodoItem] {
@@ -206,28 +195,7 @@ struct DetailView: View {
     }
 
     private var titleTint: Color {
-        switch model.selectedScope {
-        case .today:
-            .blue
-        case .planned:
-            .red
-        case .all:
-            .gray
-        case .flagged:
-            .orange
-        case .urgent:
-            .pink
-        case .completed:
-            .gray
-        case .archived:
-            .teal
-        case .deleted:
-            .gray
-        case .group:
-            .red
-        case .reminderList:
-            .blue
-        }
+        ScopeAppearance.tint(for: model.selectedScope, title: model.currentTitle)
     }
 
     private var sectionBuckets: [TodoSectionBucket] {
@@ -277,8 +245,8 @@ struct DetailView: View {
             )
 
             if !collapsedSectionIDs.contains(bucket.id) {
-                if !isSearching {
-                    SectionComposerView(sectionID: bucket.section?.id, onFocus: clearSelection)
+                if activeComposerTarget == .section(bucket.section?.id) && !isSearching {
+                    SectionComposerView(sectionID: bucket.section?.id, onFocus: clearSelection, onSave: hideComposer)
                 }
 
                 ForEach(bucket.items) { item in
@@ -327,6 +295,26 @@ struct DetailView: View {
     private func clearSelection() {
         selectedTodoID = nil
     }
+
+    private func showComposerForFocusRequest() {
+        guard model.canAddTodoInCurrentScope, !isSearching else { return }
+
+        if model.shouldShowSectionsInCurrentScope {
+            activeComposerTarget = .section(model.newTodoFocusSectionID)
+        } else {
+            activeComposerTarget = .root
+        }
+    }
+
+    private func hideComposer() {
+        activeComposerTarget = nil
+        model.newTitle = ""
+    }
+}
+
+private enum ComposerTarget: Equatable {
+    case root
+    case section(String?)
 }
 
 private struct DetailTopHeader: View {
@@ -360,27 +348,14 @@ private enum DetailLayout {
 
 private struct CenteredEmptyState: View {
     let title: String
-    let systemImage: String
-    let subtitle: String
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .font(.system(size: 28, weight: .regular))
-                .foregroundStyle(.tertiary)
-
-            VStack(spacing: 3) {
-                Text(title)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.secondary)
-
-                Text(subtitle)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.top, 4)
-        }
+        Text(title)
+            .font(.system(size: 26, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
 }
 
@@ -518,10 +493,19 @@ private struct DetailSectionHeader: View {
                 Text("·")
                     .foregroundStyle(.secondary)
 
-                Button("清除") {
-                    model.archiveCompletedInSelectedGroup()
+                Menu {
+                    Button("超过 1 个月") {
+                        model.archiveCompletedOlderThanOneMonthInSelectedGroup()
+                    }
+
+                    Button("所有完成项目") {
+                        model.archiveCompletedInSelectedGroup()
+                    }
+                } label: {
+                    Text("清除")
                 }
-                .buttonStyle(.plain)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
                 .foregroundStyle(tint)
             }
 
@@ -533,7 +517,7 @@ private struct DetailSectionHeader: View {
             .buttonStyle(.plain)
             .foregroundStyle(tint)
         }
-        .font(.callout)
+        .font(.system(size: 15, weight: .medium))
         .padding(.bottom, 2)
     }
 }

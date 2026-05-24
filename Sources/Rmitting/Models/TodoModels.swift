@@ -16,6 +16,7 @@ struct TodoItem: Identifiable, Equatable, Hashable {
     var priority: Int
     var dueDate: Date?
     var location: String? = nil
+    var completionDate: Date? = nil
     var groupID: String
     var sectionID: String?
     var sortOrder: Double
@@ -65,6 +66,7 @@ struct ReminderSnapshot: Equatable, Sendable {
     var priority: Int
     var dueDate: Date?
     var location: String? = nil
+    var completionDate: Date? = nil
     var creationDate: Date?
     var lastModifiedDate: Date?
     var reminderListIdentifier: String? = nil

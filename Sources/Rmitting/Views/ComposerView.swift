@@ -3,30 +3,34 @@ import SwiftUI
 struct ComposerView: View {
     @Binding var newTitle: String
     let onFocus: () -> Void
+    let onSave: () -> Void
 
-    init(newTitle: Binding<String>, onFocus: @escaping () -> Void = {}) {
+    init(newTitle: Binding<String>, onFocus: @escaping () -> Void = {}, onSave: @escaping () -> Void = {}) {
         _newTitle = newTitle
         self.onFocus = onFocus
+        self.onSave = onSave
     }
 
     var body: some View {
-        ReminderComposerInput(title: $newTitle, sectionID: nil, onFocus: onFocus)
+        ReminderComposerInput(title: $newTitle, sectionID: nil, onFocus: onFocus, onSave: onSave)
     }
 }
 
 struct SectionComposerView: View {
     let sectionID: String?
     let onFocus: () -> Void
+    let onSave: () -> Void
 
     @State private var title = ""
 
-    init(sectionID: String?, onFocus: @escaping () -> Void = {}) {
+    init(sectionID: String?, onFocus: @escaping () -> Void = {}, onSave: @escaping () -> Void = {}) {
         self.sectionID = sectionID
         self.onFocus = onFocus
+        self.onSave = onSave
     }
 
     var body: some View {
-        ReminderComposerInput(title: $title, sectionID: sectionID, onFocus: onFocus)
+        ReminderComposerInput(title: $title, sectionID: sectionID, onFocus: onFocus, onSave: onSave)
     }
 }
 
@@ -35,6 +39,7 @@ private struct ReminderComposerInput: View {
     @Binding var title: String
     let sectionID: String?
     let onFocus: () -> Void
+    let onSave: () -> Void
 
     @FocusState private var isTitleFocused: Bool
 
@@ -74,6 +79,7 @@ private struct ReminderComposerInput: View {
 
         if didSave {
             title = ""
+            onSave()
         }
     }
 }

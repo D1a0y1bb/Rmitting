@@ -775,6 +775,32 @@ final class LocalMetadataTests: XCTestCase {
     }
 
     @MainActor
+    func testArchiveCompletedInSelectedGroupCanLimitToOlderCompletionDate() throws {
+        let cutoff = Date(timeIntervalSince1970: 1_700_000_000)
+        let oldCompletionDate = cutoff.addingTimeInterval(-60 * 60 * 24)
+        let recentCompletionDate = cutoff.addingTimeInterval(60 * 60 * 24)
+        let (directory, store, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.merge([
+            reminderSnapshot(id: "old-done", title: "Old done", isCompleted: true, completionDate: oldCompletionDate),
+            reminderSnapshot(id: "recent-done", title: "Recent done", isCompleted: true, completionDate: recentCompletionDate),
+            reminderSnapshot(id: "missing-date-done", title: "Missing completion date", isCompleted: true),
+            reminderSnapshot(id: "open", title: "Open", completionDate: oldCompletionDate)
+        ])
+
+        model.archiveCompletedInSelectedGroup(olderThan: cutoff)
+
+        XCTAssertTrue(try XCTUnwrap(model.items.first { $0.id == "old-done" }).isArchived)
+        XCTAssertFalse(try XCTUnwrap(model.items.first { $0.id == "recent-done" }).isArchived)
+        XCTAssertFalse(try XCTUnwrap(model.items.first { $0.id == "missing-date-done" }).isArchived)
+        XCTAssertFalse(try XCTUnwrap(model.items.first { $0.id == "open" }).isArchived)
+        XCTAssertEqual(try store.load().archivedReminderIDs, ["old-done"])
+    }
+
+    @MainActor
     func testSectionsPersistAndMoveItemsLocally() throws {
         let (directory, store, model) = try makeModel(metadata: .empty)
         defer {
@@ -1999,6 +2025,7 @@ final class LocalMetadataTests: XCTestCase {
         priority: Int = 0,
         dueDate: Date? = nil,
         location: String? = nil,
+        completionDate: Date? = nil,
         creationDate: Date? = nil,
         lastModifiedDate: Date? = nil,
         reminderListIdentifier: String? = nil,
@@ -2013,6 +2040,7 @@ final class LocalMetadataTests: XCTestCase {
             priority: priority,
             dueDate: dueDate,
             location: location,
+            completionDate: completionDate,
             creationDate: creationDate,
             lastModifiedDate: lastModifiedDate,
             reminderListIdentifier: reminderListIdentifier,
@@ -2111,6 +2139,7 @@ final class LocalMetadataTests: XCTestCase {
 
             updateReminder(id: id) { reminder in
                 reminder.isCompleted = isCompleted
+                reminder.completionDate = isCompleted ? Date() : nil
             }
         }
 

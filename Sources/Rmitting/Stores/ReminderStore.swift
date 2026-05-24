@@ -467,6 +467,7 @@ final class ReminderStore {
             priority: Int(reminder.priority),
             dueDate: date(from: reminder.dueDateComponents),
             location: reminder.location,
+            completionDate: reminder.completionDate,
             creationDate: reminder.creationDate,
             lastModifiedDate: reminder.lastModifiedDate,
             reminderListIdentifier: reminder.calendar.calendarIdentifier,

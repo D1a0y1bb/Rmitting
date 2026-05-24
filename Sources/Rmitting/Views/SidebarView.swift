@@ -28,7 +28,7 @@ struct SidebarView: View {
                                 title: list.title,
                                 systemImage: list.isDefault ? "list.bullet.clipboard" : "list.bullet",
                                 count: model.totalCount(inReminderList: identifier),
-                                tint: .blue
+                                tint: ScopeAppearance.tint(for: .reminderList(identifier), title: list.title)
                             )
                             .tag(SidebarScope.reminderList(identifier))
                         }
@@ -40,7 +40,7 @@ struct SidebarView: View {
                         title: group.name,
                         systemImage: "list.bullet",
                         count: model.totalCount(in: group.id),
-                        tint: .blue
+                        tint: ScopeAppearance.tint(for: .group(group.id), title: group.name)
                     )
                     .tag(SidebarScope.group(group.id))
                     .contextMenu {
@@ -64,7 +64,7 @@ struct SidebarView: View {
                     title: "最近删除",
                     systemImage: "trash",
                     count: model.recentlyDeletedCount,
-                    tint: .secondary
+                    tint: ScopeAppearance.tint(for: .deleted)
                 )
                 .tag(SidebarScope.deleted)
             }
@@ -129,13 +129,13 @@ struct SidebarView: View {
 
     private var summaryRows: [SidebarSummaryRow] {
         [
-            SidebarSummaryRow(title: "今天", systemImage: "calendar", count: model.todayCount, tint: .blue, scope: .today),
-            SidebarSummaryRow(title: "计划", systemImage: "calendar.badge.clock", count: model.plannedCount, tint: .red, scope: .planned),
-            SidebarSummaryRow(title: "全部", systemImage: "tray.full", count: model.activeCount, tint: .secondary, scope: .all),
-            SidebarSummaryRow(title: "旗标", systemImage: "flag.fill", count: model.flaggedCount, tint: .orange, scope: .flagged),
-            SidebarSummaryRow(title: "紧急", systemImage: "alarm.fill", count: model.urgentCount, tint: .pink, scope: .urgent),
-            SidebarSummaryRow(title: "完成", systemImage: "checkmark.circle", count: model.allCompletedCount, tint: .secondary, scope: .completed),
-            SidebarSummaryRow(title: "归档", systemImage: "archivebox", count: model.archivedCount, tint: .teal, scope: .archived)
+            SidebarSummaryRow(title: "今天", systemImage: "calendar", count: model.todayCount, tint: ScopeAppearance.tint(for: .today), scope: .today),
+            SidebarSummaryRow(title: "计划", systemImage: "calendar.badge.clock", count: model.plannedCount, tint: ScopeAppearance.tint(for: .planned), scope: .planned),
+            SidebarSummaryRow(title: "全部", systemImage: "tray.full", count: model.activeCount, tint: ScopeAppearance.tint(for: .all), scope: .all),
+            SidebarSummaryRow(title: "旗标", systemImage: "flag.fill", count: model.flaggedCount, tint: ScopeAppearance.tint(for: .flagged), scope: .flagged),
+            SidebarSummaryRow(title: "紧急", systemImage: "alarm.fill", count: model.urgentCount, tint: ScopeAppearance.tint(for: .urgent), scope: .urgent),
+            SidebarSummaryRow(title: "完成", systemImage: "checkmark.circle", count: model.allCompletedCount, tint: ScopeAppearance.tint(for: .completed), scope: .completed),
+            SidebarSummaryRow(title: "归档", systemImage: "archivebox", count: model.archivedCount, tint: ScopeAppearance.tint(for: .archived), scope: .archived)
         ]
     }
 }

@@ -1209,30 +1209,35 @@ final class TodoViewModel {
         }
     }
 
-    func archiveCompletedInSelectedGroup() {
+    func archiveCompletedInSelectedGroup(olderThan cutoff: Date? = nil) {
         let previousItems = items
         let previousArchivedReminderIDs = archivedReminderIDs
         let ids = items.compactMap { item -> String? in
+            guard completedItemIsArchiveCandidate(item, olderThan: cutoff) else {
+                return nil
+            }
+
+            let matchesScope: Bool
             switch selectedScope {
             case .today:
-                isTodayItem(item) && item.isCompleted ? item.id : nil
+                matchesScope = isTodayItem(item)
             case .planned:
-                isPlannedItem(item) && item.isCompleted ? item.id : nil
+                matchesScope = isPlannedItem(item)
             case .all, .completed:
-                item.isCompleted && !item.isArchived ? item.id : nil
+                matchesScope = true
             case .flagged:
-                isFlaggedItem(item) && item.isCompleted ? item.id : nil
+                matchesScope = isFlaggedItem(item)
             case .urgent:
-                isUrgentItem(item) && item.isCompleted ? item.id : nil
-            case .archived:
-                nil
-            case .deleted:
-                nil
+                matchesScope = isUrgentItem(item)
+            case .archived, .deleted:
+                matchesScope = false
             case let .group(id):
-                item.groupID == id && item.isCompleted && !item.isArchived ? item.id : nil
+                matchesScope = item.groupID == id
             case let .reminderList(id):
-                item.reminderListIdentifier == id && item.isCompleted && !item.isArchived ? item.id : nil
+                matchesScope = item.reminderListIdentifier == id
             }
+
+            return matchesScope ? item.id : nil
         }
 
         for id in ids {
@@ -1248,6 +1253,30 @@ final class TodoViewModel {
             archivedReminderIDs = previousArchivedReminderIDs
             errorMessage = error.localizedDescription
         }
+    }
+
+    func archiveCompletedOlderThanOneMonthInSelectedGroup() {
+        guard let cutoff = Calendar.autoupdatingCurrent.date(byAdding: .month, value: -1, to: Date()) else {
+            return
+        }
+
+        archiveCompletedInSelectedGroup(olderThan: cutoff)
+    }
+
+    private func completedItemIsArchiveCandidate(_ item: TodoItem, olderThan cutoff: Date?) -> Bool {
+        guard item.isCompleted, !item.isArchived else {
+            return false
+        }
+
+        guard let cutoff else {
+            return true
+        }
+
+        guard let completionDate = item.completionDate else {
+            return false
+        }
+
+        return completionDate < cutoff
     }
 
     func restoreArchived(id: String) {
@@ -1468,6 +1497,7 @@ final class TodoViewModel {
                 priority: snapshot.priority,
                 dueDate: snapshot.dueDate,
                 location: snapshot.location,
+                completionDate: snapshot.completionDate,
                 groupID: metadata.groupID,
                 sectionID: metadata.sectionID,
                 sortOrder: metadata.sortOrder,
@@ -1558,6 +1588,7 @@ final class TodoViewModel {
             priority: snapshot.priority,
             dueDate: snapshot.dueDate,
             location: snapshot.location,
+            completionDate: snapshot.completionDate,
             groupID: metadata.groupID,
             sectionID: metadata.sectionID,
             sortOrder: metadata.sortOrder,

@@ -28,12 +28,14 @@
 		87C1D0B2564430A024F27E99 /* RmittingCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8F26270288ABCEA15ADB306D /* RmittingCore.framework */; };
 		8CCC9CEA8AE211F34D9D62E1 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4092ACB3E8B52ADB8FE11E05 /* AppKit.framework */; };
 		8EA520526001BC6E62DB9EFD /* TodoViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB124499B86444B077D9095 /* TodoViewModel.swift */; };
+		8EF1F73F0280CCA3EA642241 /* ScopeAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12AEBC95BF7EAD1F201E1E5 /* ScopeAppearance.swift */; };
 		90279BEA1863135038D4AA53 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3B9ADEEF3AA5C424F3EE97 /* ReminderStore.swift */; };
 		94C0187C6110CC3F1F91604C /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */; };
 		9558469485D5C46DB94C5AA6 /* Coding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E446B6E5FCD807A6194F946 /* Coding.swift */; };
 		9CB75CF20EAB4404C8BF16AC /* WindowHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0DAAE95E83CF00996D8C0D5 /* WindowHost.swift */; };
 		9CEE47C6EFE95273E7759B82 /* RmittingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E69D13C5CB57A1E6186284A /* RmittingApp.swift */; };
 		A39457F740592D7524D9F48B /* Coding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E446B6E5FCD807A6194F946 /* Coding.swift */; };
+		A73164E5472F6791A786D0ED /* ScopeAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = E12AEBC95BF7EAD1F201E1E5 /* ScopeAppearance.swift */; };
 		AED8FB77C04113CB9860C2BA /* AccessStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440C3DA6ADFD5C8E54A6A954 /* AccessStateView.swift */; };
 		C6557CADFBFFD2FD4331FC62 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00C0B7C459E897B55DF5E9F8 /* ComposerView.swift */; };
 		C7E7B2E316F73A4054F04676 /* ReminderStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3B9ADEEF3AA5C424F3EE97 /* ReminderStore.swift */; };
@@ -89,6 +91,7 @@
 		BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIdentity.swift; sourceTree = "<group>"; };
 		D09B8E11E3E1A1F9C4569FC5 /* WindowLayoutSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLayoutSupport.swift; sourceTree = "<group>"; };
 		D6713918986293E9A8C8DF3B /* Rmitting.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = Rmitting.icon; sourceTree = "<group>"; };
+		E12AEBC95BF7EAD1F201E1E5 /* ScopeAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopeAppearance.swift; sourceTree = "<group>"; };
 		F0DAAE95E83CF00996D8C0D5 /* WindowHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowHost.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -212,6 +215,7 @@
 				BC7B0D9D0E1A43FF03F499D2 /* AppIdentity.swift */,
 				2E446B6E5FCD807A6194F946 /* Coding.swift */,
 				191DF0EAE2DA37B020CF138A /* NativeToolbarSupport.swift */,
+				E12AEBC95BF7EAD1F201E1E5 /* ScopeAppearance.swift */,
 				0C80BA9E39E246B611E94DDE /* SystemSettings.swift */,
 				D09B8E11E3E1A1F9C4569FC5 /* WindowLayoutSupport.swift */,
 			);
@@ -389,6 +393,7 @@
 				47C3FA3991E9DCCD0D272E8B /* NativeToolbarSupport.swift in Sources */,
 				90279BEA1863135038D4AA53 /* ReminderStore.swift in Sources */,
 				9CEE47C6EFE95273E7759B82 /* RmittingApp.swift in Sources */,
+				A73164E5472F6791A786D0ED /* ScopeAppearance.swift in Sources */,
 				CFDD6477D5E2A40980118923 /* SettingsView.swift in Sources */,
 				F4DA9A9CBEE1EC65640EAF85 /* SidebarView.swift in Sources */,
 				5204831BA1B33F41BD9550A8 /* SystemSettings.swift in Sources */,
@@ -414,6 +419,7 @@
 				30C6243797309E1248397A3C /* LocalMetadataStore.swift in Sources */,
 				4A59EFE71B127D73D32E69C8 /* NativeToolbarSupport.swift in Sources */,
 				C7E7B2E316F73A4054F04676 /* ReminderStore.swift in Sources */,
+				8EF1F73F0280CCA3EA642241 /* ScopeAppearance.swift in Sources */,
 				E3B1D2E5E580E45D63F43C36 /* SettingsView.swift in Sources */,
 				1F1FB0E8793E3798A2B018C5 /* SidebarView.swift in Sources */,
 				23937EF2A00B90EBC7D50087 /* SystemSettings.swift in Sources */,
