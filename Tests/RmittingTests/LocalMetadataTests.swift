@@ -40,6 +40,29 @@ final class LocalMetadataTests: XCTestCase {
         )
     }
 
+    func testSidebarLayoutPolicyKeepsManualCompactExpansionUntilRestoreWidth() {
+        let policy = MainWindowLayoutPolicy(collapseWidth: 820, restoreWidth: 940)
+
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 760,
+                sidebarCollapsed: false,
+                autoCollapsedSidebar: false,
+                manuallyExpandedSidebarInCompactWidth: true
+            ),
+            .keep
+        )
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 900,
+                sidebarCollapsed: false,
+                autoCollapsedSidebar: false,
+                manuallyExpandedSidebarInCompactWidth: true
+            ),
+            .keep
+        )
+    }
+
     func testAboutPanelDoesNotFreezeResolvedApplicationIcon() {
         XCTAssertNil(AboutPanel.standardOptions[.applicationIcon])
     }

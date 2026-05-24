@@ -14,9 +14,14 @@ struct MainWindowLayoutPolicy {
     func sidebarAction(
         windowWidth: CGFloat,
         sidebarCollapsed: Bool,
-        autoCollapsedSidebar: Bool
+        autoCollapsedSidebar: Bool,
+        manuallyExpandedSidebarInCompactWidth: Bool = false
     ) -> SidebarAction {
         guard windowWidth > 0 else {
+            return .keep
+        }
+
+        if manuallyExpandedSidebarInCompactWidth, windowWidth < restoreWidth {
             return .keep
         }
 

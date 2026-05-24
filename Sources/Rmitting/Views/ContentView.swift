@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var autoCollapsedSidebar = false
     @State private var applyingSidebarPolicy = false
+    @State private var manuallyExpandedSidebarInCompactWidth = false
     @State private var windowWidth: CGFloat = 0
 
     private let layoutPolicy = MainWindowLayoutPolicy()
@@ -152,7 +153,8 @@ struct ContentView: View {
         switch layoutPolicy.sidebarAction(
             windowWidth: windowWidth,
             sidebarCollapsed: sidebarCollapsed,
-            autoCollapsedSidebar: autoCollapsedSidebar
+            autoCollapsedSidebar: autoCollapsedSidebar,
+            manuallyExpandedSidebarInCompactWidth: manuallyExpandedSidebarInCompactWidth
         ) {
         case .keep:
             break
@@ -160,12 +162,14 @@ struct ContentView: View {
             applySidebarVisibilityPolicy {
                 autoCollapsedSidebar = true
                 applyingSidebarPolicy = true
+                manuallyExpandedSidebarInCompactWidth = false
                 columnVisibility = .detailOnly
             }
         case .restore:
             applySidebarVisibilityPolicy {
                 autoCollapsedSidebar = false
                 applyingSidebarPolicy = true
+                manuallyExpandedSidebarInCompactWidth = false
                 columnVisibility = .all
             }
         }
@@ -188,6 +192,10 @@ struct ContentView: View {
             windowWidth = width
         }
 
+        if width >= layoutPolicy.restoreWidth {
+            manuallyExpandedSidebarInCompactWidth = false
+        }
+
         applySidebarPolicy(windowWidth: width)
     }
 
@@ -197,8 +205,15 @@ struct ContentView: View {
             return
         }
 
-        if visibility == .detailOnly || visibility == .all {
+        switch visibility {
+        case .detailOnly:
             autoCollapsedSidebar = false
+            manuallyExpandedSidebarInCompactWidth = false
+        case .all, .doubleColumn:
+            autoCollapsedSidebar = false
+            manuallyExpandedSidebarInCompactWidth = windowWidth < layoutPolicy.restoreWidth
+        default:
+            break
         }
     }
 }

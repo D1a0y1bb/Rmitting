@@ -14,7 +14,7 @@ struct ToolbarCustomizationDisabler: NSViewRepresentable {
 
 @MainActor
 final class ToolbarCustomizationView: NSView {
-    private static let searchWidthConstraintIdentifier = "RmittingToolbarSearchWidth"
+    private static let searchMaxWidthConstraintIdentifier = "RmittingToolbarSearchMaxWidth"
 
     private weak var observedWindow: NSWindow?
 
@@ -69,39 +69,42 @@ final class ToolbarCustomizationView: NSView {
     }
 
     private func configureSearchItems(in toolbar: NSToolbar, windowWidth: CGFloat) {
-        let searchWidth = Self.searchToolbarWidth(for: windowWidth)
+        let searchWidth = Self.searchToolbarPreferredWidth(for: windowWidth)
 
         for item in toolbar.items {
             if let searchItem = item as? NSSearchToolbarItem {
-                configureSearchField(searchItem.searchField, width: searchWidth)
+                searchItem.preferredWidthForSearchField = searchWidth
+                searchItem.visibilityPriority = .low
+                configureSearchField(searchItem.searchField, maximumWidth: searchWidth)
                 continue
             }
 
             if let searchField = item.view as? NSSearchField {
-                configureSearchField(searchField, width: searchWidth)
+                item.visibilityPriority = .low
+                configureSearchField(searchField, maximumWidth: searchWidth)
             }
         }
     }
 
-    private func configureSearchField(_ searchField: NSSearchField, width: CGFloat) {
+    private func configureSearchField(_ searchField: NSSearchField, maximumWidth: CGFloat) {
         searchField.translatesAutoresizingMaskIntoConstraints = false
 
         if let constraint = searchField.constraints.first(where: {
-            $0.identifier == Self.searchWidthConstraintIdentifier
+            $0.identifier == Self.searchMaxWidthConstraintIdentifier
         }) {
-            constraint.constant = width
+            constraint.constant = maximumWidth
             return
         }
 
-        let constraint = searchField.widthAnchor.constraint(equalToConstant: width)
-        constraint.identifier = Self.searchWidthConstraintIdentifier
+        let constraint = searchField.widthAnchor.constraint(lessThanOrEqualToConstant: maximumWidth)
+        constraint.identifier = Self.searchMaxWidthConstraintIdentifier
         constraint.priority = .defaultHigh
         constraint.isActive = true
     }
 
-    private static func searchToolbarWidth(for windowWidth: CGFloat) -> CGFloat {
+    private static func searchToolbarPreferredWidth(for windowWidth: CGFloat) -> CGFloat {
         let width = windowWidth > 0 ? windowWidth : 980
-        return min(360, max(180, width * 0.32 - 40))
+        return min(360, max(260, width * 0.28))
     }
 
     @objc
