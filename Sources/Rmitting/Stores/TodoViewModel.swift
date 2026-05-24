@@ -183,6 +183,10 @@ final class TodoViewModel {
         }
     }
 
+    var sidebarReminderLists: [ReminderListOption] {
+        []
+    }
+
     var currentShareText: String {
         let rows: [String]
 

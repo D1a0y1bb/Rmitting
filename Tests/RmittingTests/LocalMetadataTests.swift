@@ -147,7 +147,7 @@ final class LocalMetadataTests: XCTestCase {
         let metadata = LocalMetadata.empty
 
         XCTAssertEqual(metadata.version, 1)
-        XCTAssertEqual(metadata.groups, [.inbox])
+        XCTAssertEqual(metadata.groups, [TodoGroup(id: "inbox", name: "临时汇总")])
         XCTAssertEqual(metadata.sections, [])
         XCTAssertEqual(metadata.items, [:])
         XCTAssertEqual(metadata.archivedReminderIDs, [])
@@ -264,7 +264,7 @@ final class LocalMetadataTests: XCTestCase {
         let loaded = try LocalMetadataStore(fileURL: fileURL).load()
 
         XCTAssertEqual(loaded.version, 1)
-        XCTAssertEqual(loaded.groups, [.inbox, TodoGroup(id: "work", name: "Work")])
+        XCTAssertEqual(loaded.groups, [TodoGroup(id: "inbox", name: "临时汇总"), TodoGroup(id: "work", name: "Work")])
         XCTAssertEqual(loaded.sections, [])
         XCTAssertEqual(loaded.items["legacy-1"], TodoItemMetadata(groupID: "work", sortOrder: 4))
         XCTAssertNil(loaded.items["legacy-1"]?.externalID)
@@ -328,7 +328,22 @@ final class LocalMetadataTests: XCTestCase {
 
         metadata.repair()
 
-        XCTAssertEqual(metadata.groups.first?.name, "收件箱")
+        XCTAssertEqual(metadata.groups.first?.name, "临时汇总")
+    }
+
+    @MainActor
+    func testSidebarReminderListsAreHiddenFromMainSidebar() throws {
+        let (directory, _, model) = try makeModel(metadata: .empty)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        model.reminderLists = [
+            ReminderListOption(identifier: "managed", title: "Rmitting", isDefault: true),
+            ReminderListOption(identifier: "apple", title: "提醒事项", isDefault: false)
+        ]
+
+        XCTAssertEqual(model.sidebarReminderLists, [])
     }
 
     func testRepairDropsInvalidAndDuplicateSections() {
@@ -1884,7 +1899,7 @@ final class LocalMetadataTests: XCTestCase {
         XCTAssertEqual(
             model.currentShareText,
             """
-            收件箱
+            临时汇总
 
             - [ ] Open
             - [x] Done

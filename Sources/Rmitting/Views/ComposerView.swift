@@ -2,35 +2,61 @@ import SwiftUI
 
 struct ComposerView: View {
     @Binding var newTitle: String
+    let focusResetToken: UUID
     let onFocus: () -> Void
     let onSave: () -> Void
 
-    init(newTitle: Binding<String>, onFocus: @escaping () -> Void = {}, onSave: @escaping () -> Void = {}) {
+    init(
+        newTitle: Binding<String>,
+        focusResetToken: UUID = UUID(),
+        onFocus: @escaping () -> Void = {},
+        onSave: @escaping () -> Void = {}
+    ) {
         _newTitle = newTitle
+        self.focusResetToken = focusResetToken
         self.onFocus = onFocus
         self.onSave = onSave
     }
 
     var body: some View {
-        ReminderComposerInput(title: $newTitle, sectionID: nil, onFocus: onFocus, onSave: onSave)
+        ReminderComposerInput(
+            title: $newTitle,
+            sectionID: nil,
+            focusResetToken: focusResetToken,
+            onFocus: onFocus,
+            onSave: onSave
+        )
     }
 }
 
 struct SectionComposerView: View {
     let sectionID: String?
+    let focusResetToken: UUID
     let onFocus: () -> Void
     let onSave: () -> Void
 
     @State private var title = ""
 
-    init(sectionID: String?, onFocus: @escaping () -> Void = {}, onSave: @escaping () -> Void = {}) {
+    init(
+        sectionID: String?,
+        focusResetToken: UUID = UUID(),
+        onFocus: @escaping () -> Void = {},
+        onSave: @escaping () -> Void = {}
+    ) {
         self.sectionID = sectionID
+        self.focusResetToken = focusResetToken
         self.onFocus = onFocus
         self.onSave = onSave
     }
 
     var body: some View {
-        ReminderComposerInput(title: $title, sectionID: sectionID, onFocus: onFocus, onSave: onSave)
+        ReminderComposerInput(
+            title: $title,
+            sectionID: sectionID,
+            focusResetToken: focusResetToken,
+            onFocus: onFocus,
+            onSave: onSave
+        )
     }
 }
 
@@ -38,6 +64,7 @@ private struct ReminderComposerInput: View {
     @Environment(TodoViewModel.self) private var model
     @Binding var title: String
     let sectionID: String?
+    let focusResetToken: UUID
     let onFocus: () -> Void
     let onSave: () -> Void
 
@@ -70,6 +97,13 @@ private struct ReminderComposerInput: View {
         .onChange(of: model.newTodoFocusToken) { _, _ in
             guard model.newTodoFocusSectionID == sectionID else { return }
             onFocus()
+            isTitleFocused = true
+        }
+        .onChange(of: focusResetToken) { _, _ in
+            isTitleFocused = false
+        }
+        .onAppear {
+            guard model.newTodoFocusSectionID == sectionID else { return }
             isTitleFocused = true
         }
     }

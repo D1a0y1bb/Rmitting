@@ -20,9 +20,9 @@ struct SidebarView: View {
                 }
             }
 
-            Section("我的列表") {
+            Section {
                 if model.accessState.allowsReadWrite {
-                    ForEach(model.reminderLists.filter { $0.identifier != nil }) { list in
+                    ForEach(model.sidebarReminderLists) { list in
                         if let identifier = list.identifier {
                             SidebarNativeRow(
                                 title: list.title,
@@ -112,7 +112,7 @@ struct SidebarView: View {
                 groupPendingDeletion = nil
             }
         } message: {
-            Text("清单里的待办会移到收件箱。此操作不能撤销。")
+            Text("清单里的待办会移到临时汇总。此操作不能撤销。")
         }
     }
 

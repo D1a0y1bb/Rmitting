@@ -4,7 +4,7 @@ struct TodoGroup: Identifiable, Codable, Equatable, Hashable {
     var id: String
     var name: String
 
-    static let inbox = TodoGroup(id: "inbox", name: "收件箱")
+    static let inbox = TodoGroup(id: "inbox", name: "临时汇总")
 }
 
 struct TodoItem: Identifiable, Equatable, Hashable {

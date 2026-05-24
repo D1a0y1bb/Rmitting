@@ -6,6 +6,7 @@ struct DetailView: View {
     @State private var collapsedSectionIDs: Set<String> = []
     @State private var selectedTodoID: String?
     @State private var activeComposerTarget: ComposerTarget?
+    @State private var focusResetToken = UUID()
 
     var body: some View {
         @Bindable var model = model
@@ -96,7 +97,12 @@ struct DetailView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 if activeComposerTarget == .root && model.canAddTodoInCurrentScope && !isSearching {
-                    ComposerView(newTitle: $model.newTitle, onFocus: clearSelection, onSave: hideComposer)
+                    ComposerView(
+                        newTitle: $model.newTitle,
+                        focusResetToken: focusResetToken,
+                        onFocus: clearSelection,
+                        onSave: hideComposer
+                    )
                 }
 
                 ForEach(filteredItems) { item in
@@ -106,6 +112,7 @@ struct DetailView: View {
                         TodoRowView(
                             item: item,
                             isSelected: selectedTodoID == item.id,
+                            focusResetToken: focusResetToken,
                             onSelect: { selectedTodoID = item.id }
                         )
                     }
@@ -115,7 +122,7 @@ struct DetailView: View {
     }
 
     private func emptyStateHeight(in availableHeight: CGFloat) -> CGFloat {
-        max(360, availableHeight - 138)
+        max(260, availableHeight - (isDeletedScope ? 242 : 310))
     }
 
     private var isDeletedScope: Bool {
@@ -246,7 +253,12 @@ struct DetailView: View {
 
             if !collapsedSectionIDs.contains(bucket.id) {
                 if activeComposerTarget == .section(bucket.section?.id) && !isSearching {
-                    SectionComposerView(sectionID: bucket.section?.id, onFocus: clearSelection, onSave: hideComposer)
+                    SectionComposerView(
+                        sectionID: bucket.section?.id,
+                        focusResetToken: focusResetToken,
+                        onFocus: clearSelection,
+                        onSave: hideComposer
+                    )
                 }
 
                 ForEach(bucket.items) { item in
@@ -273,6 +285,7 @@ struct DetailView: View {
             TodoRowView(
                 item: item,
                 isSelected: selectedTodoID == item.id,
+                focusResetToken: focusResetToken,
                 onSelect: { selectedTodoID = item.id }
             )
         }
@@ -282,6 +295,7 @@ struct DetailView: View {
         TodoRowView(
             item: item,
             isSelected: selectedTodoID == item.id,
+            focusResetToken: focusResetToken,
             onSelect: { selectedTodoID = item.id }
         )
             .draggable(item.id)
@@ -294,6 +308,7 @@ struct DetailView: View {
 
     private func clearSelection() {
         selectedTodoID = nil
+        focusResetToken = UUID()
     }
 
     private func showComposerForFocusRequest() {
@@ -483,6 +498,7 @@ private struct RenameSectionSheet: View {
 private struct DetailSectionHeader: View {
     @Environment(TodoViewModel.self) private var model
     let tint: Color
+    @State private var isShowingClearOptions = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -493,20 +509,24 @@ private struct DetailSectionHeader: View {
                 Text("·")
                     .foregroundStyle(.secondary)
 
-                Menu {
-                    Button("超过 1 个月") {
-                        model.archiveCompletedOlderThanOneMonthInSelectedGroup()
-                    }
-
-                    Button("所有完成项目") {
-                        model.archiveCompletedInSelectedGroup()
-                    }
-                } label: {
-                    Text("清除")
+                Button("清除") {
+                    isShowingClearOptions = true
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .buttonStyle(.plain)
                 .foregroundStyle(tint)
+                .popover(isPresented: $isShowingClearOptions, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        clearOption("超过 1 个月") {
+                            model.archiveCompletedOlderThanOneMonthInSelectedGroup()
+                        }
+
+                        clearOption("所有完成项目") {
+                            model.archiveCompletedInSelectedGroup()
+                        }
+                    }
+                    .padding(.vertical, 6)
+                    .frame(width: 160)
+                }
             }
 
             Spacer()
@@ -517,7 +537,20 @@ private struct DetailSectionHeader: View {
             .buttonStyle(.plain)
             .foregroundStyle(tint)
         }
-        .font(.system(size: 15, weight: .medium))
+        .font(.system(size: 14, weight: .regular))
         .padding(.bottom, 2)
+    }
+
+    private func clearOption(_ title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            isShowingClearOptions = false
+            action()
+        } label: {
+            Text(title)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+        }
+        .buttonStyle(.plain)
     }
 }

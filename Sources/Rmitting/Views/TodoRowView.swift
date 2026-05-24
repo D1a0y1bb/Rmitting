@@ -4,6 +4,7 @@ struct TodoRowView: View {
     @Environment(TodoViewModel.self) private var model
     let item: TodoItem
     let isSelected: Bool
+    let focusResetToken: UUID
     let onSelect: () -> Void
 
     @State private var draftTitle = ""
@@ -15,10 +16,12 @@ struct TodoRowView: View {
     init(
         item: TodoItem,
         isSelected: Bool = false,
+        focusResetToken: UUID = UUID(),
         onSelect: @escaping () -> Void = {}
     ) {
         self.item = item
         self.isSelected = isSelected
+        self.focusResetToken = focusResetToken
         self.onSelect = onSelect
     }
 
@@ -201,6 +204,9 @@ struct TodoRowView: View {
             if !isEditing {
                 draftTitle = newValue
             }
+        }
+        .onChange(of: focusResetToken) { _, _ in
+            isEditing = false
         }
     }
 
@@ -465,7 +471,7 @@ private struct TodoDetailsPopover: View {
             return title
         }
 
-        return model.groups.first(where: { $0.id == item.groupID })?.name ?? "收件箱"
+        return model.groups.first(where: { $0.id == item.groupID })?.name ?? TodoGroup.inbox.name
     }
 
     private func save() {
