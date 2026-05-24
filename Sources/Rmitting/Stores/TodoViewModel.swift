@@ -376,6 +376,11 @@ final class TodoViewModel {
 
             do {
                 let snapshots = try await reminderStore.fetchReminders()
+                guard accessState.allowsReadWrite else {
+                    items = []
+                    return
+                }
+
                 let activeSnapshots = removePendingDeletedReminders(from: snapshots)
                 merge(activeSnapshots)
                 persistMetadata()
@@ -842,6 +847,14 @@ final class TodoViewModel {
         var createdReminderID: String?
 
         do {
+            let snapshots = try await reminderStore.fetchReminders()
+            if let existingSnapshot = snapshots.first(where: { pendingDeletedItem(item, matches: $0) }) {
+                restorePendingDeletedItem(item, from: existingSnapshot)
+                try saveMetadata(makeMetadata())
+                await refresh()
+                return
+            }
+
             let snapshot = try reminderStore.createReminder(
                 title: item.title,
                 isCompleted: item.wasCompleted,
@@ -876,10 +889,13 @@ final class TodoViewModel {
     }
 
     func removeDeletedPermanently(id: String) {
+        guard let item = deletedItems.first(where: { $0.id == id }) else { return }
+
         let previousDeletedItems = deletedItems
-        deletedItems.removeAll { $0.id == id }
 
         do {
+            try deleteSystemReminderIfStillPresent(for: item)
+            deletedItems.removeAll { $0.id == id }
             try saveMetadata(makeMetadata())
         } catch {
             deletedItems = previousDeletedItems
@@ -889,13 +905,32 @@ final class TodoViewModel {
 
     func emptyRecentlyDeleted() {
         let previousDeletedItems = deletedItems
-        deletedItems.removeAll()
+        var remainingDeletedItems: [DeletedTodoItem] = []
+        var firstDeleteError: Error?
+
+        for item in previousDeletedItems {
+            do {
+                try deleteSystemReminderIfStillPresent(for: item)
+            } catch {
+                remainingDeletedItems.append(item)
+                if firstDeleteError == nil {
+                    firstDeleteError = error
+                }
+            }
+        }
+
+        deletedItems = remainingDeletedItems
 
         do {
             try saveMetadata(makeMetadata())
         } catch {
             deletedItems = previousDeletedItems
             errorMessage = error.localizedDescription
+            return
+        }
+
+        if let firstDeleteError {
+            errorMessage = firstDeleteError.localizedDescription
         }
     }
 
@@ -1317,6 +1352,14 @@ final class TodoViewModel {
                 errorMessage = error.localizedDescription
                 return true
             }
+        }
+    }
+
+    private func deleteSystemReminderIfStillPresent(for item: DeletedTodoItem) throws {
+        do {
+            try reminderStore.deleteReminder(id: item.id)
+        } catch ReminderStoreError.reminderNotFound {
+            return
         }
     }
 

@@ -72,7 +72,7 @@ struct TodoRowView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.blue)
             .opacity(shouldShowDetailsButton ? 1 : 0)
-            .allowsHitTesting(true)
+            .allowsHitTesting(shouldShowDetailsButton)
             .help("详情")
             .popover(item: $detailsItem, attachmentAnchor: .point(.trailing), arrowEdge: .trailing) { detailsItem in
                 TodoDetailsPopover(item: detailsItem)

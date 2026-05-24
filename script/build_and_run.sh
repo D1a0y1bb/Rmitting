@@ -8,7 +8,8 @@ SCHEME="Rmitting"
 CONFIGURATION="${RMITTING_CONFIGURATION:-Debug}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DERIVED_DATA_PATH="${RMITTING_DERIVED_DATA:-/tmp/Rmitting-DerivedData}"
+ROOT_HASH="$(printf '%s' "$ROOT_DIR" | shasum -a 256 | awk '{print substr($1, 1, 12)}')"
+DERIVED_DATA_PATH="${RMITTING_DERIVED_DATA:-/tmp/Rmitting-DerivedData-$ROOT_HASH}"
 APP_BUNDLE="$DERIVED_DATA_PATH/Build/Products/$CONFIGURATION/$APP_NAME.app"
 APP_BINARY="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
@@ -25,6 +26,14 @@ case "$MODE" in
     ;;
 esac
 
+matches_current_app_binary() {
+  local args="$1"
+  local binary="$2"
+  local resolved_binary="$3"
+
+  [[ "$args" == "$binary" || "$args" == "$binary "* || "$args" == "$resolved_binary" || "$args" == "$resolved_binary "* ]]
+}
+
 stop_existing_app() {
   local resolved_binary
   resolved_binary="$(realpath "$APP_BINARY" 2>/dev/null || printf '%s' "$APP_BINARY")"
@@ -32,7 +41,7 @@ stop_existing_app() {
   while IFS= read -r pid; do
     local args
     args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-    if [[ "$args" == "$APP_BINARY"* || "$args" == "$resolved_binary"* || "$args" == *"/$APP_NAME.app/Contents/MacOS/$APP_NAME"* ]]; then
+    if matches_current_app_binary "$args" "$APP_BINARY" "$resolved_binary"; then
       kill "$pid" >/dev/null 2>&1 || true
     fi
   done < <(pgrep -x "$APP_NAME" || true)
@@ -74,12 +83,14 @@ open_app() {
 
 verify_launched_bundle() {
   local deadline=$((SECONDS + 10))
+  local resolved_binary
+  resolved_binary="$(realpath "$APP_BINARY" 2>/dev/null || printf '%s' "$APP_BINARY")"
 
   while (( SECONDS < deadline )); do
     while IFS= read -r pid; do
       local args
       args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-      if [[ "$args" == "$APP_BINARY"* || "$args" == *"/$APP_NAME.app/Contents/MacOS/$APP_NAME"* ]]; then
+      if matches_current_app_binary "$args" "$APP_BINARY" "$resolved_binary"; then
         return 0
       fi
     done < <(pgrep -x "$APP_NAME" || true)

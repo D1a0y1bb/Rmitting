@@ -33,6 +33,8 @@ final class ReminderStore {
     private let eventStore: EKEventStore
     private let authorizationStatusProvider: () -> EKAuthorizationStatus
     private let requestFullAccessToReminders: (@escaping @Sendable (Bool, Error?) -> Void) -> Void
+    private let delayedAccessCheckDelayNanoseconds: UInt64
+    private let canReadReminderCalendarsAfterPromptOverride: (() -> Bool)?
     private let defaultCalendarName = AppIdentity.defaultReminderListName
     private var configuredCalendarIdentifier: String?
     private var cachedCalendarIdentifier: String?
@@ -43,13 +45,17 @@ final class ReminderStore {
         authorizationStatus: @escaping () -> EKAuthorizationStatus = {
             EKEventStore.authorizationStatus(for: .reminder)
         },
-        requestFullAccessToReminders: ((@escaping @Sendable (Bool, Error?) -> Void) -> Void)? = nil
+        requestFullAccessToReminders: ((@escaping @Sendable (Bool, Error?) -> Void) -> Void)? = nil,
+        delayedAccessCheckDelayNanoseconds: UInt64 = 2_000_000_000,
+        canReadReminderCalendarsAfterPrompt: (() -> Bool)? = nil
     ) {
         self.eventStore = eventStore
         self.authorizationStatusProvider = authorizationStatus
         self.requestFullAccessToReminders = requestFullAccessToReminders ?? { completion in
             eventStore.requestFullAccessToReminders(completion: completion)
         }
+        self.delayedAccessCheckDelayNanoseconds = delayedAccessCheckDelayNanoseconds
+        self.canReadReminderCalendarsAfterPromptOverride = canReadReminderCalendarsAfterPrompt
 
         let normalizedIdentifier = Self.normalizedCalendarIdentifier(calendarIdentifier)
         self.configuredCalendarIdentifier = normalizedIdentifier
@@ -247,7 +253,8 @@ final class ReminderStore {
             }
 
             Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard let delay = self?.delayedAccessCheckDelayNanoseconds else { return }
+                try? await Task.sleep(nanoseconds: delay)
                 guard let self else { return }
 
                 let currentState = currentAuthorizationState()
@@ -265,6 +272,10 @@ final class ReminderStore {
     }
 
     private func canReadReminderCalendarsAfterPrompt() -> Bool {
+        if let canReadReminderCalendarsAfterPromptOverride {
+            return canReadReminderCalendarsAfterPromptOverride()
+        }
+
         eventStore.refreshSourcesIfNecessary()
         return !writableReminderCalendars().isEmpty
     }
