@@ -81,6 +81,8 @@ struct ContentView: View {
 
     @ToolbarContentBuilder
     private var mainToolbarItems: some ToolbarContent {
+        ToolbarSpacer(.flexible)
+
         ToolbarItemGroup(placement: .primaryAction) {
             if model.accessState.allowsReadWrite {
                 ShareLink(
