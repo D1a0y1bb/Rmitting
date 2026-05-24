@@ -157,27 +157,35 @@ struct ContentView: View {
         case .keep:
             break
         case .collapse:
-            autoCollapsedSidebar = true
-            applyingSidebarPolicy = true
-            columnVisibility = .detailOnly
+            applySidebarVisibilityPolicy {
+                autoCollapsedSidebar = true
+                applyingSidebarPolicy = true
+                columnVisibility = .detailOnly
+            }
         case .restore:
-            autoCollapsedSidebar = false
-            applyingSidebarPolicy = true
-            columnVisibility = .all
+            applySidebarVisibilityPolicy {
+                autoCollapsedSidebar = false
+                applyingSidebarPolicy = true
+                columnVisibility = .all
+            }
         }
     }
 
-    private func updateWindowWidth(_ width: CGFloat, isLiveResize: Bool) {
+    private func applySidebarVisibilityPolicy(_ update: () -> Void) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            update()
+        }
+    }
+
+    private func updateWindowWidth(_ width: CGFloat, isLiveResize _: Bool) {
         guard width > 0 else {
             return
         }
 
         if abs(width - windowWidth) >= 1 {
             windowWidth = width
-        }
-
-        guard !isLiveResize else {
-            return
         }
 
         applySidebarPolicy(windowWidth: width)
@@ -192,7 +200,6 @@ struct ContentView: View {
         if visibility == .detailOnly || visibility == .all {
             autoCollapsedSidebar = false
         }
-        applySidebarPolicy(windowWidth: windowWidth)
     }
 }
 

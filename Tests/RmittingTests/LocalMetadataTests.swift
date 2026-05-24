@@ -7,6 +7,39 @@ import Foundation
 import XCTest
 
 final class LocalMetadataTests: XCTestCase {
+    func testSidebarLayoutPolicyCollapsesVisibleSidebarInNarrowWindow() {
+        let policy = MainWindowLayoutPolicy(collapseWidth: 820, restoreWidth: 940)
+
+        let action = policy.sidebarAction(
+            windowWidth: 720,
+            sidebarCollapsed: false,
+            autoCollapsedSidebar: false
+        )
+
+        XCTAssertEqual(action, .collapse)
+    }
+
+    func testSidebarLayoutPolicyRestoresOnlyAutoCollapsedSidebar() {
+        let policy = MainWindowLayoutPolicy(collapseWidth: 820, restoreWidth: 940)
+
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 980,
+                sidebarCollapsed: true,
+                autoCollapsedSidebar: true
+            ),
+            .restore
+        )
+        XCTAssertEqual(
+            policy.sidebarAction(
+                windowWidth: 980,
+                sidebarCollapsed: true,
+                autoCollapsedSidebar: false
+            ),
+            .keep
+        )
+    }
+
     func testAboutPanelDoesNotFreezeResolvedApplicationIcon() {
         XCTAssertNil(AboutPanel.standardOptions[.applicationIcon])
     }
