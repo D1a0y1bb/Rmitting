@@ -43,7 +43,7 @@ struct WindowHost: NSViewRepresentable {
         private var didRestoreFrame = false
         private var isRestoringFrame = false
         private var lastReportedFrame: WindowFrame?
-        private let minimumSize = NSSize(width: 720, height: 520)
+        private let minimumSize = NSSize(width: 350, height: 520)
         private let frameSaveDelay: TimeInterval = 0.25
 
         init(

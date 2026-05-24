@@ -13,7 +13,7 @@ struct RmittingApp: App {
         WindowGroup(AppIdentity.displayName, id: "main") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 720, idealWidth: 980, minHeight: 520, idealHeight: 640)
+                .frame(minWidth: 350, idealWidth: 980, minHeight: 520, idealHeight: 640)
                 .task {
                     await model.start()
                 }
