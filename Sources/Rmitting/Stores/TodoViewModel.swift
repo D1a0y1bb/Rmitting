@@ -499,9 +499,10 @@ final class TodoViewModel {
         newTodoFocusToken = UUID()
     }
 
-    func renameTodo(id: String, title: String) async {
+    @discardableResult
+    func renameTodo(id: String, title: String) async -> Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, accessState.allowsReadWrite else { return }
+        guard !trimmed.isEmpty, accessState.allowsReadWrite else { return false }
 
         let previousItems = items
         if let index = items.firstIndex(where: { $0.id == id }) {
@@ -511,9 +512,11 @@ final class TodoViewModel {
         do {
             try reminderStore.updateTitle(id: id, title: trimmed)
             await refresh()
+            return true
         } catch {
             items = previousItems
             errorMessage = error.localizedDescription
+            return false
         }
     }
 

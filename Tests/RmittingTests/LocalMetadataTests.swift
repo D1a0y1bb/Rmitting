@@ -1721,8 +1721,9 @@ final class LocalMetadataTests: XCTestCase {
         model.accessState = .granted
         model.merge(reminderStore.reminders)
 
-        await model.renameTodo(id: "task-1", title: "Changed")
+        let didRename = await model.renameTodo(id: "task-1", title: "Changed")
 
+        XCTAssertFalse(didRename)
         XCTAssertEqual(model.items.first?.title, "Original")
         XCTAssertEqual(reminderStore.reminders.first?.title, "Original")
         XCTAssertNotNil(model.errorMessage)

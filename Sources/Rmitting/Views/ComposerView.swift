@@ -94,6 +94,9 @@ private struct ReminderComposerInput: View {
             onFocus()
             isTitleFocused = true
         }
+        .onExitCommand {
+            finishEmptyComposer()
+        }
         .onChange(of: model.newTodoFocusToken) { _, _ in
             guard model.newTodoFocusSectionID == sectionID else { return }
             onFocus()
@@ -101,6 +104,10 @@ private struct ReminderComposerInput: View {
         }
         .onChange(of: focusResetToken) { _, _ in
             isTitleFocused = false
+        }
+        .onChange(of: isTitleFocused) { _, focused in
+            guard !focused else { return }
+            finishEmptyComposer()
         }
         .onAppear {
             guard model.newTodoFocusSectionID == sectionID else { return }
@@ -115,6 +122,13 @@ private struct ReminderComposerInput: View {
             title = ""
             onSave()
         }
+    }
+
+    private func finishEmptyComposer() {
+        guard title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+
+        title = ""
+        onSave()
     }
 }
 

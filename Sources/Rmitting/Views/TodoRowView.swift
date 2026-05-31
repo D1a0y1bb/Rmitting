@@ -11,7 +11,8 @@ struct TodoRowView: View {
     @State private var detailsItem: TodoItem?
     @State private var isConfirmingDeletion = false
     @State private var isHovering = false
-    @FocusState private var isEditing: Bool
+    @State private var isEditingTitle = false
+    @FocusState private var isTitleFocused: Bool
 
     init(
         item: TodoItem,
@@ -32,27 +33,27 @@ struct TodoRowView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                TextField("待办标题", text: $draftTitle, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.body)
-                    .focused($isEditing)
-                    .lineLimit(1...3)
-                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
-                    .onSubmit {
-                        commitTitle()
-                    }
-                    .onChange(of: isEditing) { _, editing in
-                        if editing {
-                            onSelect()
+                if isEditingTitle {
+                    TextField("待办标题", text: $draftTitle, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.body)
+                        .focused($isTitleFocused)
+                        .lineLimit(1...3)
+                        .foregroundStyle(item.isCompleted ? .secondary : .primary)
+                        .onSubmit {
+                            stopEditingTitle(commit: true)
                         }
-
-                        if !editing {
-                            commitTitle()
-                        }
+                } else {
+                    Button {
+                        startEditing()
+                    } label: {
+                        Text(item.title)
+                            .font(.body)
+                            .lineLimit(1...3)
+                            .foregroundStyle(item.isCompleted ? .secondary : .primary)
                     }
-                    .onTapGesture {
-                        onSelect()
-                    }
+                    .buttonStyle(.plain)
+                }
             }
             .frame(minHeight: ReminderRowMetrics.controlSize, alignment: .center)
 
@@ -85,28 +86,44 @@ struct TodoRowView: View {
         .frame(minHeight: ReminderRowMetrics.rowMinHeight, alignment: .center)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if showsSelectionBackground {
-                Rectangle()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.primary.opacity(ReminderRowMetrics.selectionLeadingOpacity),
-                                Color.primary.opacity(ReminderRowMetrics.selectionTrailingOpacity)
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
+            ZStack {
+                if showsSelectionBackground {
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.primary.opacity(ReminderRowMetrics.selectionLeadingOpacity),
+                                    Color.primary.opacity(ReminderRowMetrics.selectionTrailingOpacity)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
                         )
-                    )
-                    .padding(.horizontal, -ReminderRowMetrics.selectionHorizontalBleed)
+                        .padding(.horizontal, -ReminderRowMetrics.selectionHorizontalBleed)
+                }
+
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        onSelect()
+                        if isEditingTitle {
+                            stopEditingTitle(commit: true)
+                        }
+                    }
             }
         }
-        .contentShape(Rectangle())
         .listRowSeparator(.hidden)
-        .onTapGesture {
-            onSelect()
-        }
         .onHover { hovering in
             isHovering = hovering
+        }
+        .onChange(of: isTitleFocused) { _, focused in
+            if focused {
+                onSelect()
+            }
+
+            if !focused, isEditingTitle {
+                stopEditingTitle(commit: true)
+            }
         }
         .contextMenu {
             Button {
@@ -201,12 +218,12 @@ struct TodoRowView: View {
             draftTitle = item.title
         }
         .onChange(of: item.title) { _, newValue in
-            if !isEditing {
+            if !isEditingTitle {
                 draftTitle = newValue
             }
         }
         .onChange(of: focusResetToken) { _, _ in
-            isEditing = false
+            stopEditingTitle(commit: true)
         }
     }
 
@@ -221,6 +238,26 @@ struct TodoRowView: View {
         Task {
             await model.renameTodo(id: item.id, title: trimmed)
         }
+    }
+
+    private func startEditing() {
+        draftTitle = item.title
+        onSelect()
+        isEditingTitle = true
+        DispatchQueue.main.async {
+            isTitleFocused = true
+        }
+    }
+
+    private func stopEditingTitle(commit: Bool) {
+        if commit {
+            commitTitle()
+        } else {
+            draftTitle = item.title
+        }
+
+        isTitleFocused = false
+        isEditingTitle = false
     }
 
     private var isInOtherSection: Bool {
@@ -491,7 +528,12 @@ private struct TodoDetailsPopover: View {
 
         Task {
             if trimmedTitle != item.title {
-                await model.renameTodo(id: item.id, title: trimmedTitle)
+                let didRename = await model.renameTodo(id: item.id, title: trimmedTitle)
+                guard didRename else {
+                    isSaving = false
+                    saveErrorMessage = model.errorMessage ?? "保存失败"
+                    return
+                }
             }
 
             let didSave = await model.updateDetails(
